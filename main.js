@@ -140,6 +140,7 @@ function syncControls() {
 function setYear(y) {
   state.parentYear = +y;
   syncControls();
+  drawSkyline();
   drawNational();
   drawCalc();
   drawClosing();
@@ -926,6 +927,69 @@ function drawCalc({ animate = false } = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Hero street: one house per year, as tall as the years of income a home cost
+// ---------------------------------------------------------------------------
+function drawSkyline() {
+  const container = $('#skyline');
+  container.querySelectorAll('svg').forEach((el) => el.remove());
+  const width = Math.max(320, container.clientWidth);
+  const height = width < 560 ? 52 : 78;
+  const labelH = 20;
+  const svg = d3.select(container).append('svg')
+    .attr('viewBox', `0 0 ${width} ${height + labelH}`)
+    .attr('width', width).attr('height', height + labelH);
+
+  const ratio = (d) => d.home_price / d.income;
+  const n = national.length;
+  const step = width / n;
+  const w = step * 0.86;
+  const h = d3.scaleLinear().domain([0, d3.max(national, ratio)]).range([0, height - 4]);
+  const py = state.parentYear;
+  const hi = (d) => d.year === py || d.year === NAT_LAST;
+
+  const house = (d) => {
+    const top = height - h(ratio(d));
+    const eave = top + Math.min(w * 0.5, (height - top) * 0.45);
+    return `M0,${height} L0,${eave} L${w / 2},${top} L${w},${eave} L${w},${height} Z`;
+  };
+
+  const g = svg.selectAll('g.yr').data(national).join('g')
+    .attr('class', 'yr')
+    .attr('transform', (d, i) => `translate(${i * step + (step - w) / 2},0)`);
+  g.append('path')
+    .attr('d', house)
+    .attr('fill', (d) => (hi(d) ? C.home : C.ink))
+    .attr('fill-opacity', (d) => (hi(d) ? 0.85 : 0.13));
+  g.append('rect') // a door on each house
+    .attr('x', w * 0.38).attr('width', w * 0.24)
+    .attr('y', height - Math.min(w * 0.45, 11)).attr('height', Math.min(w * 0.45, 11))
+    .attr('fill', C.surface).attr('fill-opacity', (d) => (hi(d) ? 0.9 : 0.5));
+  g.filter(hi).append('text')
+    .attr('class', 'annotation-strong')
+    .attr('x', w / 2).attr('y', height + 15)
+    .attr('text-anchor', (d) => (d.year === NAT_LAST ? 'end' : 'middle'))
+    .attr('dx', (d) => (d.year === NAT_LAST ? w / 2 : 0))
+    .text((d) => d.year);
+  g.append('rect') // larger hover target
+    .attr('x', -(step - w) / 2).attr('width', step).attr('y', 0).attr('height', height)
+    .attr('fill', 'transparent')
+    .on('pointermove', (event, d) => showTip(
+      `<div class="tt-title">${d.year}</div>`
+      + ttRow('Years of income for a home', ratio(d).toFixed(1))
+      + ttRow('Median home sale price', fmtMoney(d.home_price))
+      + ttRow('Median household income', fmtMoney(d.income)),
+      event,
+    ))
+    .on('pointerleave', hideTip);
+
+  const r0 = ratio(natByYear.get(py));
+  const r1 = ratio(natByYear.get(NAT_LAST));
+  $('#skyline-caption').innerHTML =
+    `Each house is a year from ${NAT_FIRST} to ${NAT_LAST}, as tall as the number of years of household income the typical home cost. `
+    + `In ${py} it was <strong>${r0.toFixed(1)}</strong>; in ${NAT_LAST}, <strong>${r1.toFixed(1)}</strong>.`;
+}
+
+// ---------------------------------------------------------------------------
 // Closing takeaway
 // ---------------------------------------------------------------------------
 function drawClosing() {
@@ -949,6 +1013,7 @@ function drawClosing() {
 // ---------------------------------------------------------------------------
 syncControls();
 function drawAll() {
+  drawSkyline();
   drawNational();
   drawCity();
   drawScatter();

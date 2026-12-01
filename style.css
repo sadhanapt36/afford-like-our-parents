@@ -64,7 +64,7 @@ output { font-family: inherit; }
 .hero-inner {
   max-width: var(--wide);
   margin: 0 auto;
-  padding: 96px 24px 72px;
+  padding: 96px 24px 56px;
 }
 h1 {
   font-family: var(--serif);
@@ -125,6 +125,23 @@ h1 {
   margin: 0;
 }
 
+/* The street along the bottom of the hero */
+.street {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 0 24px 28px;
+}
+#skyline svg { display: block; width: 100%; height: auto; font-family: var(--sans); overflow: visible; }
+#skyline { border-bottom: 2px solid var(--ink); }
+.street figcaption {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  margin: 10px 0 0;
+  max-width: 40rem;
+}
+.street figcaption strong { color: var(--ink); }
+
 /* ------------------------------------------------------------------
    Follow bar: slides in once the hero leaves the screen
 ------------------------------------------------------------------- */
@@ -169,8 +186,20 @@ main { padding-bottom: 48px; }
 .step {
   max-width: var(--wide);
   margin: 0 auto;
-  padding: 104px 24px 8px;
+  padding: 56px 24px 8px;
 }
+.step::before,
+.writeup::before {
+  content: "";
+  display: block;
+  height: 24px;
+  margin: 0 0 56px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='24' viewBox='0 0 56 24'%3E%3Cpath d='M6 23 L6 12 L28 2 L50 12 L50 23' fill='none' stroke='%2387909a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M24 23 L24 15 L32 15 L32 23' fill='none' stroke='%2387909a' stroke-width='1.5'/%3E%3C/svg%3E") center bottom / 56px 24px no-repeat,
+    linear-gradient(var(--rule), var(--rule)) left bottom / calc(50% - 34px) 1px no-repeat,
+    linear-gradient(var(--rule), var(--rule)) right bottom / calc(50% - 34px) 1px no-repeat;
+}
+#and::before { display: none; }
 .conj {
   font-style: italic;
   font-size: clamp(2rem, 4vw, 2.75rem);
@@ -463,9 +492,8 @@ figcaption {
 ------------------------------------------------------------------- */
 .writeup {
   max-width: var(--wide);
-  margin: 104px auto 0;
-  padding: 40px 24px 0;
-  border-top: 1px solid var(--rule);
+  margin: 0 auto;
+  padding: 56px 24px 0;
 }
 .writeup h3 { font-size: 1.2rem; font-weight: 600; margin: 28px 0 8px; }
 .writeup p { max-width: var(--measure); color: var(--ink-2); }
@@ -473,7 +501,7 @@ figcaption {
 .writeup li { margin: 0 0 12px; }
 .writeup li strong { color: var(--ink); font-weight: 600; }
 
-.closing { padding-top: 120px; }
+.closing { padding-top: 56px; }
 .closing h2 {
   font-size: clamp(1.9rem, 4vw, 2.9rem);
   line-height: 1.1;
