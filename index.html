@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=6">
-  <script src="main.js?v=6" type="module"></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <script src="main.js?v=8" type="module"></script>
 </head>
 <body>
   <header class="hero" id="hero">
@@ -52,24 +52,23 @@
         </div>
         <p class="guess-help">Drag to set your guess. The dashed line on the chart moves with it.</p>
       </div>
-      <p class="guess-result" id="guess-result" hidden></p>
+      <div class="but-block" id="but-block" hidden>
+        <p class="conj">But,</p>
+        <h2 id="but-title"></h2>
+        <p id="but-readout" class="readout"></p>
+        <p class="guess-result" id="guess-result"></p>
+      </div>
 
       <figure class="figure">
-        <div class="figure-tools">
-          <label class="year-scrub">Start the chart in
-            <input id="parent-year" type="range" min="1984" max="2005" value="1995" step="1">
-            <output id="parent-year-out" for="parent-year">1995</output>
-          </label>
-        </div>
         <div class="chart" id="chart-national" role="img" aria-label="Growth of home prices, rent, income and overall prices since the selected year"></div>
-        <figcaption>National data from FRED, 1984–2025. Each line shows how many times its starting value it has grown since the year you picked. Hover to compare any year.</figcaption>
+        <figcaption>National data from FRED, 1984–2025. Each line shows how many times its starting value it has grown since the year your parents turned 22. Hover to compare any year.</figcaption>
       </figure>
       <div class="ledger" id="national-stats" hidden></div>
     </section>
 
     <!-- BUT -->
     <section class="step" id="but">
-      <p class="conj">But,</p>
+      <p class="conj">Where you live,</p>
       <h2 id="city-title">In your city, rent takes a bigger share of income</h2>
       <p id="city-readout" class="readout"></p>
       <figure class="figure">
@@ -136,29 +135,27 @@
       <p class="takeaway" id="takeaway"></p>
     </section>
 
-    <!-- PROTOTYPE WRITEUP -->
-    <section class="writeup" id="writeup">
-      <h2>Prototype writeup</h2>
-      <h3>What have we done so far?</h3>
-      <p>
-        So far, we have collected and cleaned the national FRED data and ACS data, which covered 414 metropolitan areas.
-        Additionally, we have built a Python script to standardize the metro names and prepare the datasets for the website.
-        We have also begun creating our responsive and interactive D3.js webpage.
-        So far, we have added the following features: a year slider for rebasing national affordability trends,
-        a city dropdown for comparing rent burdens, and a scatterplot comparing rent and income growth across the metros.
-        We also designed the site’s “and-but-therefore” aspect.
+    <!-- CLOSING TAKEAWAY -->
+    <section class="step closing" id="closing">
+      <h2 id="closing-title">It's not your spending. It's the price of a home.</h2>
+      <p id="closing-text" class="closing-text"></p>
+      <p class="closing-why">
+        Each part of this page shows a piece of that. Your guess shows how easy it is to underestimate the jump.
+        Your city's chart shows what it looks like where you live, the scatterplot shows it happened almost everywhere,
+        and the calculator turns it into the years of saving it costs you.
       </p>
-      <h3>What will be the most challenging of your project to design and why?</h3>
-      <p>
-        The most challenging part we anticipate designing will be making historical comparisons geographically and economically fair.
-        Additionally, we find that handling changing census geography may be a challenge, as metropolitan boundaries differ over time,
-        making previous data less reliable.
-        We also anticipate that choosing the right affordability measure will be difficult,
-        as the median household rent burden does not accurately represent a 22-year-old's circumstances.
-        Finally, we anticipate a challenge when designing a down payment calculator.
-        The calculator will require savings rates, inflation, assumptions, and potentially changing housing costs.
-        The challenge will arise when ensuring these assumptions remain visible and adjustable rather than presented as one fixed answer.
-      </p>
+    </section>
+
+    <!-- ABOUT THE DATA -->
+    <section class="writeup" id="about">
+      <h2>About the data</h2>
+      <ul>
+        <li><strong>National trends</strong> come from FRED: the median sale price of houses sold (MSPUS), median household income (MEHOINUSA646N), the Consumer Price Index for rent (CUUR0000SEHA) and for all items (CPIAUCSL), as yearly averages from 1984 to 2025. The income series starts in 1984, so that is the earliest year you can pick.</li>
+        <li><strong>City numbers</strong> come from the Census Bureau's American Community Survey 1-year estimates, 2005–2025: median household income (B19013), median gross rent (B25064), median home value (B25077), median rent as a share of renters' income (B25071) and population (B01003). These estimates only cover areas with at least 65,000 people, and the Census did not publish standard estimates for 2020.</li>
+        <li><strong>Each "city" is a metro area</strong>: a central city plus the counties tied to it. Metro names and codes changed over the years, so we match each one across years by its main city and state.</li>
+        <li><strong>Rent burden</strong> compares rent with renters' household income, while home-price comparisons use the income of all households.</li>
+        <li><strong>The down-payment calculator</strong> divides the down payment by a year's savings. It leaves out interest, raises, rent and prices rising while you save, so it's a way to compare eras, not a forecast for any one person.</li>
+      </ul>
     </section>
   </main>
 

@@ -120,12 +120,9 @@ if (!latestMetros.includes(state.city)) state.city = latestMetros[0];
 const $ = (sel) => document.querySelector(sel);
 const yearSelects = [$('#hero-year'), $('#bar-year')];
 const citySelects = [$('#hero-city'), $('#bar-city')];
-const yearSlider = $('#parent-year');
 
 const yearOptions = d3.range(NAT_FIRST, YEAR_MAX + 1).map((y) => `<option value="${y}">${y}</option>`).join('');
 yearSelects.forEach((s) => { s.innerHTML = yearOptions; });
-yearSlider.min = NAT_FIRST;
-yearSlider.max = YEAR_MAX;
 
 const cityOptions = d3.groups(latestMetros, stateOf)
   .map(([abbr, list]) => [STATE_NAMES[abbr] ?? abbr, list])
@@ -137,8 +134,6 @@ $('#metro-list').innerHTML = latestMetros.map((m) => `<option value="${m}"></opt
 
 function syncControls() {
   yearSelects.forEach((s) => { s.value = state.parentYear; });
-  yearSlider.value = state.parentYear;
-  $('#parent-year-out').textContent = state.parentYear;
   citySelects.forEach((s) => { s.value = state.city; });
 }
 
@@ -147,6 +142,7 @@ function setYear(y) {
   syncControls();
   drawNational();
   drawCalc();
+  drawClosing();
 }
 function setCity(metro) {
   state.city = metro;
@@ -157,7 +153,6 @@ function setCity(metro) {
 }
 
 yearSelects.forEach((s) => s.addEventListener('change', () => setYear(s.value)));
-yearSlider.addEventListener('input', () => setYear(yearSlider.value));
 citySelects.forEach((s) => s.addEventListener('change', () => setCity(s.value)));
 
 // Follow bar appears once the hero sentence scrolls away
@@ -285,23 +280,13 @@ const guessOut = $('#guess-out');
 guessInput.addEventListener('input', () => {
   state.guess = +guessInput.value;
   guessOut.textContent = fmtX(state.guess);
-  moveGuessLine();
+  drawNational();
 });
 $('#guess-btn').addEventListener('click', () => {
   state.revealed = true;
   state.guessYear = state.parentYear;
   drawNational({ reveal: true });
 });
-
-let natScales = null; // kept so the guess line can move without a redraw
-
-function moveGuessLine() {
-  if (!natScales) return;
-  const { y, innerW } = natScales;
-  const yy = y(state.guess);
-  d3.select('#chart-national .guess-line').attr('y1', yy).attr('y2', yy).attr('x2', innerW);
-  d3.select('#chart-national .guess-label').attr('y', yy - 7).text(`Your guess: ${fmtX(state.guess)}`);
-}
 
 function drawNational({ reveal = false } = {}) {
   const py = state.parentYear;
@@ -315,24 +300,24 @@ function drawNational({ reveal = false } = {}) {
 
   // ---- words ----
   $('#guess').hidden = state.revealed;
-  $('#guess-result').hidden = !state.revealed;
+  $('#but-block').hidden = !state.revealed;
   $('#national-stats').hidden = !state.revealed;
 
-  if (!state.revealed) {
-    $('#national-title').textContent = `Since ${py}, household income has grown ${fmtX(g.income)}`;
-    $('#national-readout').innerHTML =
-      `That's a little ${g.income >= g.cpi_all ? 'faster' : 'slower'} than prices overall, which grew ${fmtX(g.cpi_all)}. `
-      + 'But what about the price of a home?';
-    $('#guess-q').innerHTML = `Since <strong>${py}</strong>, how many times more expensive has the typical home become?`;
-  } else {
+  $('#national-title').textContent = `Since ${py}, household income has grown ${fmtX(g.income)}`;
+  $('#national-readout').innerHTML =
+    `That's a little ${g.income >= g.cpi_all ? 'faster' : 'slower'} than prices overall, which grew ${fmtX(g.cpi_all)}. `
+    + 'So what happened to the price of a home?';
+  $('#guess-q').innerHTML = `Since <strong>${py}</strong>, how many times more expensive has the typical home become?`;
+
+  if (state.revealed) {
     const faster = [
       g.home_price > g.income ? 'home prices' : null,
       g.cpi_rent > g.income ? 'rent' : null,
     ].filter(Boolean);
-    $('#national-title').textContent = faster.length
-      ? `Since ${py}, ${faster.join(' and ')} ${faster.length > 1 ? 'have' : 'has'} grown faster than income`
-      : `Since ${py}, income has kept pace with housing costs`;
-    $('#national-readout').innerHTML =
+    $('#but-title').textContent = faster.length
+      ? `${faster.join(' and ').replace(/^./, (c) => c.toUpperCase())} ${faster.length > 1 ? 'have' : 'has'} grown faster than income`
+      : 'Housing costs have kept pace with income';
+    $('#but-readout').innerHTML =
       `Home prices grew <strong>${fmtX(g.home_price)}</strong> and rent <strong>${fmtX(g.cpi_rent)}</strong>, `
       + `while household income grew <strong>${fmtX(g.income)}</strong>.`;
 
@@ -378,12 +363,9 @@ function drawNational({ reveal = false } = {}) {
 
   const x = d3.scaleLinear().domain([py, NAT_LAST]).range([0, innerW]);
   const visibleMax = d3.max(series, (s) => d3.max(rows, (d) => growth(d, s.key)));
-  const yMax = state.revealed
-    ? Math.max(visibleMax, showGuess ? state.guess : 0) * 1.06
-    : Math.max(visibleMax, +guessInput.max) * 1.04;
+  const yMax = Math.max(visibleMax, showGuess ? state.guess : 0) * 1.06;
   const yMin = Math.min(0.9, d3.min(series, (s) => d3.min(rows, (d) => growth(d, s.key))));
   const y = d3.scaleLinear().domain([yMin, yMax]).nice().range([innerH, 0]);
-  natScales = { x, y, innerW };
 
   plot.append('g').attr('class', 'gridline').call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(''));
   plot.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(6).tickFormat((v) => `${d3.format('.1~f')(v)}×`));
@@ -413,6 +395,29 @@ function drawNational({ reveal = false } = {}) {
       .attr('stroke-dasharray', s.dashed ? '5 4' : null)
       .attr('stroke-linecap', 'round');
     if (reveal && s.key === 'home_price') drawIn(p, 1600, 150);
+  }
+
+  if (state.revealed) {
+    const inRange = (yr) => yr > py + 1 && yr <= NAT_LAST;
+    const peakOf = (lo, hi) => d3.greatest(national.filter((d) => d.year >= lo && d.year <= hi), (d) => d.home_price)?.year;
+    const events = [
+      { year: peakOf(2004, 2009), text: (yr) => `${yr}: prices peak, then the housing crash`, anchor: 'middle' },
+      { year: peakOf(2020, NAT_LAST), text: (yr) => `${yr}: pandemic-era spike`, anchor: 'end' },
+    ].filter((e) => e.year && inRange(e.year));
+    const notes = plot.append('g').attr('class', 'event-notes');
+    for (const e of events) {
+      const d = natByYear.get(e.year);
+      const ex = x(e.year);
+      const ey = y(growth(d, 'home_price'));
+      notes.append('line').attr('x1', ex).attr('x2', ex).attr('y1', ey - 5).attr('y2', ey - 18)
+        .attr('stroke', C.ink2).attr('stroke-width', 1);
+      notes.append('circle').attr('cx', ex).attr('cy', ey).attr('r', 3.5)
+        .attr('fill', C.surface).attr('stroke', C.home).attr('stroke-width', 2);
+      notes.append('text').attr('class', 'annotation')
+        .attr('x', e.anchor === 'end' ? ex + 4 : ex).attr('y', ey - 23)
+        .attr('text-anchor', e.anchor).text(e.text(e.year));
+    }
+    if (reveal && !REDUCE) notes.attr('opacity', 0).transition().delay(1700).duration(400).attr('opacity', 1);
   }
 
   const labels = placeLabels(
@@ -878,6 +883,25 @@ function drawCalc({ animate = false } = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Closing takeaway
+// ---------------------------------------------------------------------------
+function drawClosing() {
+  const py = state.parentYear;
+  const base = natByYear.get(py);
+  const last = natByYear.get(NAT_LAST);
+  const r0 = base.home_price / base.income;
+  const r1 = last.home_price / last.income;
+  const share = d3.format('.0%')(scatterData.filter((d) => d.rentChg > d.incomeChg).length / scatterData.length);
+  $('#closing-text').innerHTML = r1 > r0
+    ? `When your parents were 22, in ${py}, the typical home cost <strong>${r0.toFixed(1)} years</strong> of household income. `
+      + `Today it costs <strong>${r1.toFixed(1)}</strong>, and rent grew faster than income in <strong>${share}</strong> of metro areas. `
+      + 'Saving a bigger slice of each paycheck can only do so much, because the gap is in the price of housing, not in how people spend.'
+    : `In ${py}, near the height of the housing bubble, the typical home cost ${r0.toFixed(1)} years of household income, a bit more than the ${r1.toFixed(1)} it costs today. `
+      + `But rent grew faster than income in <strong>${share}</strong> of metro areas since ${METRO_FIRST}, so renters are still falling behind. `
+      + 'Pick an earlier year to see how far the price of a home has pulled away from income.';
+}
+
+// ---------------------------------------------------------------------------
 // Draw + redraw on resize
 // ---------------------------------------------------------------------------
 syncControls();
@@ -886,6 +910,7 @@ function drawAll() {
   drawCity();
   drawScatter();
   drawCalc();
+  drawClosing();
 }
 drawAll();
 
