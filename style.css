@@ -44,6 +44,7 @@ body {
 }
 
 a { color: var(--home); text-underline-offset: 2px; }
+output { font-family: inherit; }
 
 :focus-visible {
   outline: 2px solid var(--focus);
@@ -83,30 +84,33 @@ h1 {
   margin: 0 0 40px;
 }
 .madlib {
-  font-size: clamp(1.45rem, 2.8vw, 2rem);
-  line-height: 1.55;
-  max-width: 44rem;
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+  line-height: 1.9;
+  max-width: 60rem;
   margin: 0 0 12px;
 }
 .inline-select {
-  font: inherit;
-  font-weight: 500;
+  font-family: var(--sans);
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--home);
-  background: transparent;
-  border: none;
+  background-color: var(--surface);
+  border: 1px solid var(--rule);
   border-bottom: 2px solid var(--home);
-  border-radius: 0;
-  padding: 0 1.4em 0 2px;
+  border-radius: 4px;
+  padding: 5px 30px 5px 10px;
+  margin: 0 2px;
+  vertical-align: 0.15em;
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%232a78d6' stroke-width='2'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 4px center;
-  background-size: 0.55em;
+  background-position: right 10px center;
+  background-size: 11px;
   max-width: 100%;
 }
-.inline-select:hover { background-color: rgba(42, 120, 214, 0.07); }
+.inline-select:hover { background-color: #f0f5fc; }
 .hint {
   font-family: var(--sans);
   font-size: 0.85rem;

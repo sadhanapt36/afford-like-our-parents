@@ -140,9 +140,6 @@ function syncControls() {
   yearSlider.value = state.parentYear;
   $('#parent-year-out').textContent = state.parentYear;
   citySelects.forEach((s) => { s.value = state.city; });
-  // size the inline hero select to its text so the sentence reads naturally
-  const heroCity = $('#hero-city');
-  heroCity.style.width = `${state.city.length * 0.56 + 1.6}em`;
 }
 
 function setYear(y) {
