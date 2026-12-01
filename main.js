@@ -10,19 +10,34 @@ const C = {
   overall: '#9a9993',
   city: '#2a78d6',
   highlight: '#eb6834',
-  band: '#ebeae6',
-  ink: '#0b0b0b',
-  ink2: '#52514e',
-  surface: '#fcfcfb',
+  then: '#a3a8ad',
+  now: '#2a78d6',
+  band: '#e6e9e2',
+  ink: '#1e2732',
+  ink2: '#4e5966',
+  surface: '#fbfbf8',
 };
+const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dur = (ms) => (REDUCE ? 0 : ms);
 
 const fmtX = (v) => `${d3.format('.1f')(v)}×`;
 const fmtPct = (v) => `${d3.format('.1f')(v)}%`;
 const fmtChg = (v) => `${v >= 0 ? '+' : ''}${d3.format('.0f')(v)}%`;
 const fmtMoney = d3.format('$,.0f');
 const fmtMoneyK = (v) => (v >= 1e6 ? `$${d3.format('.2f')(v / 1e6)}M` : `$${d3.format(',.0f')(v / 1e3)}K`);
+const fmtYears = (v) => `${d3.format('.1f')(v)} years`;
 
-const state = { parentYear: 1995, city: 'San Diego, CA' };
+const state = {
+  parentYear: 1995,
+  city: 'San Diego, CA',
+  revealed: false,
+  guess: 2.0,
+  guessYear: null,
+  region: 'All',
+  zoom: d3.zoomIdentity,
+  saveRate: 0.10,
+  downPct: 0.20,
+};
 
 const [national, metros] = await Promise.all([
   d3.csv('data/national.csv', d3.autoType),
@@ -31,6 +46,7 @@ const [national, metros] = await Promise.all([
 
 const NAT_FIRST = d3.min(national, (d) => d.year);
 const NAT_LAST = d3.max(national, (d) => d.year);
+const YEAR_MAX = Math.min(2005, NAT_LAST - 5);
 const natByYear = new Map(national.map((d) => [d.year, d]));
 
 const byMetro = d3.group(metros, (d) => d.metro);
@@ -38,11 +54,9 @@ for (const rows of byMetro.values()) rows.sort((a, b) => a.year - b.year);
 
 const METRO_FIRST = d3.min(metros, (d) => d.year);
 const METRO_LAST = d3.max(metros, (d) => d.year);
-// Every year from first to last, so a missing year (2020) shows up as a gap.
 const allYears = d3.range(METRO_FIRST, METRO_LAST + 1);
 const yearsWithData = new Set(metros.map((d) => d.year));
 
-// Middle-half band and median of rent burden across all metros, per year.
 const yearStats = allYears.map((year) => {
   if (!yearsWithData.has(year)) return { year, q1: null, med: null, q3: null };
   const vals = metros.filter((d) => d.year === year).map((d) => d.rent_burden).sort(d3.ascending);
@@ -54,7 +68,18 @@ const yearStats = allYears.map((year) => {
   };
 });
 
-// Change from first to last year, for metros present in both.
+const REGIONS = {
+  Northeast: 'CT ME MA NH RI VT NJ NY PA',
+  Midwest: 'IL IN MI OH WI IA KS MN MO NE ND SD',
+  South: 'DE DC FL GA MD NC SC VA WV AL KY MS TN AR LA OK TX',
+  West: 'AZ CO ID MT NV NM UT WY AK CA HI OR WA',
+};
+const regionOf = new Map();
+for (const [region, list] of Object.entries(REGIONS)) {
+  for (const st of list.split(' ')) regionOf.set(st, region);
+}
+const stateOf = (metro) => metro.split(', ')[1];
+
 const scatterData = [];
 for (const [metro, rows] of byMetro) {
   const a = rows.find((d) => d.year === METRO_FIRST);
@@ -62,6 +87,7 @@ for (const [metro, rows] of byMetro) {
   if (!a || !b) continue;
   scatterData.push({
     metro,
+    region: regionOf.get(stateOf(metro)),
     incomeChg: (b.income / a.income - 1) * 100,
     rentChg: (b.rent / a.rent - 1) * 100,
     population: b.population,
@@ -70,22 +96,6 @@ for (const [metro, rows] of byMetro) {
 }
 scatterData.sort((a, b) => b.population - a.population); // big dots drawn first
 
-// ---------------------------------------------------------------------------
-// Controls
-// ---------------------------------------------------------------------------
-const yearInput = document.querySelector('#parent-year');
-const yearOut = document.querySelector('#parent-year-out');
-const citySelect = document.querySelector('#city');
-
-yearInput.min = NAT_FIRST;
-yearInput.max = Math.min(2005, NAT_LAST - 5);
-yearInput.value = state.parentYear;
-yearOut.textContent = state.parentYear;
-
-const latestMetros = [...byMetro.keys()]
-  .filter((m) => byMetro.get(m).at(-1).year === METRO_LAST)
-  .sort(d3.ascending);
-if (!latestMetros.includes(state.city)) state.city = latestMetros[0];
 const STATE_NAMES = {
   AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado',
   CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia',
@@ -98,36 +108,70 @@ const STATE_NAMES = {
   TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington',
   WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
 };
-// Group the dropdown by state. A metro that crosses state lines is listed
-// under its principal city's state (e.g. New York, NY covers parts of NJ and PA).
-const byState = d3.groups(latestMetros, (m) => m.split(', ')[1])
+
+const latestMetros = [...byMetro.keys()]
+  .filter((m) => byMetro.get(m).at(-1).year === METRO_LAST)
+  .sort(d3.ascending);
+if (!latestMetros.includes(state.city)) state.city = latestMetros[0];
+
+// ---------------------------------------------------------------------------
+// Controls: hero sentence, follow bar, chart slider all stay in sync
+// ---------------------------------------------------------------------------
+const $ = (sel) => document.querySelector(sel);
+const yearSelects = [$('#hero-year'), $('#bar-year')];
+const citySelects = [$('#hero-city'), $('#bar-city')];
+const yearSlider = $('#parent-year');
+
+const yearOptions = d3.range(NAT_FIRST, YEAR_MAX + 1).map((y) => `<option value="${y}">${y}</option>`).join('');
+yearSelects.forEach((s) => { s.innerHTML = yearOptions; });
+yearSlider.min = NAT_FIRST;
+yearSlider.max = YEAR_MAX;
+
+const cityOptions = d3.groups(latestMetros, stateOf)
   .map(([abbr, list]) => [STATE_NAMES[abbr] ?? abbr, list])
-  .sort((a, b) => d3.ascending(a[0], b[0]));
-citySelect.innerHTML = byState.map(([state, list]) => `
-  <optgroup label="${state}">
-    ${list.map((m) => `<option value="${m}">${m}</option>`).join('')}
-  </optgroup>`).join('');
-citySelect.value = state.city;
+  .sort((a, b) => d3.ascending(a[0], b[0]))
+  .map(([name, list]) => `<optgroup label="${name}">${list.map((m) => `<option value="${m}">${m}</option>`).join('')}</optgroup>`)
+  .join('');
+citySelects.forEach((s) => { s.innerHTML = cityOptions; });
+$('#metro-list').innerHTML = latestMetros.map((m) => `<option value="${m}"></option>`).join('');
 
-yearInput.addEventListener('input', () => {
-  state.parentYear = +yearInput.value;
-  yearOut.textContent = state.parentYear;
-  drawNational();
-});
-citySelect.addEventListener('change', () => setCity(citySelect.value));
-
-function setCity(metro) {
-  state.city = metro;
-  citySelect.value = metro;
-  drawCity();
-  drawScatter();
+function syncControls() {
+  yearSelects.forEach((s) => { s.value = state.parentYear; });
+  yearSlider.value = state.parentYear;
+  $('#parent-year-out').textContent = state.parentYear;
+  citySelects.forEach((s) => { s.value = state.city; });
+  // size the inline hero select to its text so the sentence reads naturally
+  const heroCity = $('#hero-city');
+  heroCity.style.width = `${state.city.length * 0.56 + 1.6}em`;
 }
 
-// ---------------------------------------------------------------------------
-// Tooltip + small helpers
-// ---------------------------------------------------------------------------
-const tooltip = document.querySelector('#tooltip');
+function setYear(y) {
+  state.parentYear = +y;
+  syncControls();
+  drawNational();
+  drawCalc();
+}
+function setCity(metro) {
+  state.city = metro;
+  syncControls();
+  drawCity();
+  drawScatter();
+  drawCalc();
+}
 
+yearSelects.forEach((s) => s.addEventListener('change', () => setYear(s.value)));
+yearSlider.addEventListener('input', () => setYear(yearSlider.value));
+citySelects.forEach((s) => s.addEventListener('change', () => setCity(s.value)));
+
+// Follow bar appears once the hero sentence scrolls away
+new IntersectionObserver(([entry]) => {
+  $('#followbar').classList.toggle('visible', !entry.isIntersecting);
+}, { threshold: 0 }).observe($('.madlib'));
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+const tooltip = $('#tooltip');
 function showTip(html, event) {
   tooltip.innerHTML = html;
   tooltip.hidden = false;
@@ -141,14 +185,12 @@ function showTip(html, event) {
   tooltip.style.top = `${y}px`;
 }
 const hideTip = () => { tooltip.hidden = true; };
-
 const ttRow = (label, value, color) => `
   <div class="tt-row">
     <span class="tt-key">${color ? `<span class="swatch" style="background:${color}"></span>` : ''}${label}</span>
     <span class="tt-val">${value}</span>
   </div>`;
 
-// Spread end-of-line labels so they never overlap.
 function placeLabels(items, minGap, top, bottom) {
   items.sort((a, b) => a.y - b.y);
   for (let i = 1; i < items.length; i++) {
@@ -164,7 +206,7 @@ function placeLabels(items, minGap, top, bottom) {
 }
 
 function makeSvg(selector, height, margin) {
-  const container = document.querySelector(selector);
+  const container = $(selector);
   container.querySelectorAll('svg, .legend').forEach((el) => el.remove());
   const width = Math.max(320, container.clientWidth - 8);
   const svg = d3.select(container).append('svg')
@@ -182,133 +224,231 @@ function makeSvg(selector, height, margin) {
   };
 }
 
+// End-of-line labels need ~178px on a laptop; on a phone, give the plot more room
+const narrowRight = (sel) => ($(sel).clientWidth < 560 ? 128 : 178);
+
 function addLegend(container, items) {
   const legend = d3.select(container).insert('div', 'svg').attr('class', 'legend');
   for (const it of items) {
     const span = legend.append('span');
-    span.append('span')
-      .attr('class', `swatch ${it.style || ''}`)
-      .style('background', it.color)
-      .style('color', it.color);
+    span.append('span').attr('class', `swatch ${it.style || ''}`).style('background', it.color).style('color', it.color);
     span.append('span').text(it.label);
   }
 }
 
+const entry = (label, value, sub) => `
+  <div class="entry">
+    <p class="entry-label">${label}</p>
+    <p class="entry-value">${value}</p>
+    ${sub ? `<p class="entry-sub">${sub}</p>` : ''}
+  </div>`;
+
+// Draw a path in from left to right
+function drawIn(path, ms, delay = 0) {
+  const node = path.node();
+  if (!node || REDUCE) return;
+  const L = node.getTotalLength();
+  path.attr('stroke-dasharray', `${L} ${L}`).attr('stroke-dashoffset', L)
+    .transition().delay(delay).duration(ms).ease(d3.easeCubicInOut)
+    .attr('stroke-dashoffset', 0)
+    .on('end', () => path.attr('stroke-dasharray', null));
+}
+
+// Scroll animations: each chart animates once, the first time it comes into view
+const seen = {};
+const pending = {};
+const observer = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    const key = e.target.dataset.anim;
+    seen[key] = true;
+    pending[key]?.();
+    delete pending[key];
+    observer.unobserve(e.target);
+  }
+}, { threshold: 0.35 });
+for (const [sel, key] of [['#chart-city', 'city'], ['#chart-scatter', 'scatter'], ['#chart-calc', 'calc']]) {
+  $(sel).dataset.anim = key;
+  observer.observe($(sel));
+}
+const waitingToAnimate = (key) => !REDUCE && !seen[key];
+
 // ---------------------------------------------------------------------------
-// Chart 1: national growth since the parents' year
+// Chart 1: national growth since the parents' year, with a guess first
 // ---------------------------------------------------------------------------
 const NAT_SERIES = [
-  { key: 'home_price', label: 'Home prices', color: C.home },
-  { key: 'cpi_rent', label: 'Rent', color: C.rent },
-  { key: 'income', label: 'Household income', color: C.income },
-  { key: 'cpi_all', label: 'Overall prices', color: C.overall, dashed: true },
+  { key: 'home_price', label: 'Home prices', short: 'Homes', color: C.home },
+  { key: 'cpi_rent', label: 'Rent', short: 'Rent', color: C.rent },
+  { key: 'income', label: 'Household income', short: 'Income', color: C.income },
+  { key: 'cpi_all', label: 'Overall prices', short: 'Prices', color: C.overall, dashed: true },
 ];
+const guessInput = $('#guess-input');
+const guessOut = $('#guess-out');
 
-function drawNational() {
+guessInput.addEventListener('input', () => {
+  state.guess = +guessInput.value;
+  guessOut.textContent = fmtX(state.guess);
+  moveGuessLine();
+});
+$('#guess-btn').addEventListener('click', () => {
+  state.revealed = true;
+  state.guessYear = state.parentYear;
+  drawNational({ reveal: true });
+});
+
+let natScales = null; // kept so the guess line can move without a redraw
+
+function moveGuessLine() {
+  if (!natScales) return;
+  const { y, innerW } = natScales;
+  const yy = y(state.guess);
+  d3.select('#chart-national .guess-line').attr('y1', yy).attr('y2', yy).attr('x2', innerW);
+  d3.select('#chart-national .guess-label').attr('y', yy - 7).text(`Your guess: ${fmtX(state.guess)}`);
+}
+
+function drawNational({ reveal = false } = {}) {
   const py = state.parentYear;
   const base = natByYear.get(py);
   const last = natByYear.get(NAT_LAST);
   const rows = national.filter((d) => d.year >= py);
   const growth = (d, key) => d[key] / base[key];
+  const g = Object.fromEntries(NAT_SERIES.map((s) => [s.key, growth(last, s.key)]));
+  const showGuess = !state.revealed || state.guessYear === py;
+  const series = state.revealed ? NAT_SERIES : NAT_SERIES.filter((s) => s.key !== 'home_price');
 
   // ---- words ----
-  const g = Object.fromEntries(NAT_SERIES.map((s) => [s.key, growth(last, s.key)]));
-  const faster = [
-    g.home_price > g.income ? 'home prices' : null,
-    g.cpi_rent > g.income ? 'rent' : null,
-  ].filter(Boolean);
-  document.querySelector('#national-title').textContent = faster.length
-    ? `Since ${py}, ${faster.join(' and ')} ${faster.length > 1 ? 'have' : 'has'} grown faster than income`
-    : `Since ${py}, income has kept pace with housing costs`;
-  document.querySelector('#national-readout').innerHTML =
-    `Home prices grew <strong>${fmtX(g.home_price)}</strong> and rent <strong>${fmtX(g.cpi_rent)}</strong>, `
-    + `while household income grew <strong>${fmtX(g.income)}</strong>.`;
+  $('#guess').hidden = state.revealed;
+  $('#guess-result').hidden = !state.revealed;
+  $('#national-stats').hidden = !state.revealed;
 
-  const ratio0 = base.home_price / base.income;
-  const ratio1 = last.home_price / last.income;
-  const toToday = (d, key) => d[key] * (last.cpi_all / d.cpi_all);
-  document.querySelector('#national-stats').innerHTML = `
-    <div class="stat">
-      <p class="stat-label">Years of income to buy the median home</p>
-      <p class="stat-value">${ratio0.toFixed(1)}<span class="arrow">→</span>${ratio1.toFixed(1)}</p>
-      <p class="stat-sub">${py} → ${NAT_LAST}</p>
-    </div>
-    <div class="stat">
-      <p class="stat-label">Median home sale price, in ${NAT_LAST} dollars</p>
-      <p class="stat-value">${fmtMoneyK(toToday(base, 'home_price'))}<span class="arrow">→</span>${fmtMoneyK(last.home_price)}</p>
-      <p class="stat-sub">${fmtChg((last.home_price / toToday(base, 'home_price') - 1) * 100)} after inflation</p>
-    </div>
-    <div class="stat">
-      <p class="stat-label">Median household income, in ${NAT_LAST} dollars</p>
-      <p class="stat-value">${fmtMoneyK(toToday(base, 'income'))}<span class="arrow">→</span>${fmtMoneyK(last.income)}</p>
-      <p class="stat-sub">${fmtChg((last.income / toToday(base, 'income') - 1) * 100)} after inflation</p>
-    </div>`;
+  if (!state.revealed) {
+    $('#national-title').textContent = `Since ${py}, household income has grown ${fmtX(g.income)}`;
+    $('#national-readout').innerHTML =
+      `That's a little ${g.income >= g.cpi_all ? 'faster' : 'slower'} than prices overall, which grew ${fmtX(g.cpi_all)}. `
+      + 'But what about the price of a home?';
+    $('#guess-q').innerHTML = `Since <strong>${py}</strong>, how many times more expensive has the typical home become?`;
+  } else {
+    const faster = [
+      g.home_price > g.income ? 'home prices' : null,
+      g.cpi_rent > g.income ? 'rent' : null,
+    ].filter(Boolean);
+    $('#national-title').textContent = faster.length
+      ? `Since ${py}, ${faster.join(' and ')} ${faster.length > 1 ? 'have' : 'has'} grown faster than income`
+      : `Since ${py}, income has kept pace with housing costs`;
+    $('#national-readout').innerHTML =
+      `Home prices grew <strong>${fmtX(g.home_price)}</strong> and rent <strong>${fmtX(g.cpi_rent)}</strong>, `
+      + `while household income grew <strong>${fmtX(g.income)}</strong>.`;
+
+    if (state.guessYear === py) {
+      const actual = g.home_price;
+      const diff = actual - state.guess;
+      const verdict = Math.abs(diff) < 0.25
+        ? 'Pretty close.'
+        : diff > 0
+          ? 'Homes got even pricier than you thought.'
+          : `Less than you guessed, but still more than income, which grew ${fmtX(g.income)}.`;
+      $('#guess-result').innerHTML =
+        `You guessed <strong>${fmtX(state.guess)}</strong>. The typical home actually got <strong>${fmtX(actual)}</strong> `
+        + `more expensive since ${py}. ${verdict}<button type="button" class="text-btn again" id="guess-again">Guess again</button>`;
+    } else {
+      $('#guess-result').innerHTML =
+        `Your guess was for ${state.guessYear}. <button type="button" class="text-btn again" id="guess-again">Guess for ${py}</button>`;
+    }
+    $('#guess-again').addEventListener('click', () => {
+      state.revealed = false;
+      drawNational();
+      $('#guess').scrollIntoView({ block: 'center', behavior: REDUCE ? 'auto' : 'smooth' });
+    });
+
+    const ratio0 = base.home_price / base.income;
+    const ratio1 = last.home_price / last.income;
+    const toToday = (d, key) => d[key] * (last.cpi_all / d.cpi_all);
+    $('#national-stats').innerHTML =
+      entry('Years of income to buy the median home',
+        `${ratio0.toFixed(1)}<span class="arrow">→</span>${ratio1.toFixed(1)}`, `${py} → ${NAT_LAST}`)
+      + entry(`Median home sale price, in ${NAT_LAST} dollars`,
+        `${fmtMoneyK(toToday(base, 'home_price'))}<span class="arrow">→</span>${fmtMoneyK(last.home_price)}`,
+        `${fmtChg((last.home_price / toToday(base, 'home_price') - 1) * 100)} after inflation`)
+      + entry(`Median household income, in ${NAT_LAST} dollars`,
+        `${fmtMoneyK(toToday(base, 'income'))}<span class="arrow">→</span>${fmtMoneyK(last.income)}`,
+        `${fmtChg((last.income / toToday(base, 'income') - 1) * 100)} after inflation`);
+  }
 
   // ---- chart ----
-  const margin = { top: 20, right: 175, bottom: 36, left: 48 };
-  const { svg, container, innerW, innerH, g: plot } = makeSvg('#chart-national', 380, margin);
-  addLegend(container, NAT_SERIES.map((s) => ({ label: s.label, color: s.color, style: s.dashed ? 'dashed' : '' })));
+  const margin = { top: 24, right: narrowRight('#chart-national'), bottom: 36, left: 44 };
+  const { container, innerW, innerH, g: plot } = makeSvg('#chart-national', 400, margin);
+  addLegend(container, series.map((s) => ({ label: s.label, color: s.color, style: s.dashed ? 'dashed' : '' })));
 
   const x = d3.scaleLinear().domain([py, NAT_LAST]).range([0, innerW]);
-  const maxG = d3.max(NAT_SERIES, (s) => d3.max(rows, (d) => growth(d, s.key)));
-  const y = d3.scaleLinear().domain([Math.min(0.9, d3.min(NAT_SERIES, (s) => d3.min(rows, (d) => growth(d, s.key)))), maxG * 1.05]).nice().range([innerH, 0]);
+  const visibleMax = d3.max(series, (s) => d3.max(rows, (d) => growth(d, s.key)));
+  const yMax = state.revealed
+    ? Math.max(visibleMax, showGuess ? state.guess : 0) * 1.06
+    : Math.max(visibleMax, +guessInput.max) * 1.04;
+  const yMin = Math.min(0.9, d3.min(series, (s) => d3.min(rows, (d) => growth(d, s.key))));
+  const y = d3.scaleLinear().domain([yMin, yMax]).nice().range([innerH, 0]);
+  natScales = { x, y, innerW };
 
-  plot.append('g').attr('class', 'gridline')
-    .call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(''));
-  plot.append('g').attr('class', 'axis')
-    .call(d3.axisLeft(y).ticks(6).tickFormat((v) => `${d3.format('.1~f')(v)}×`));
+  plot.append('g').attr('class', 'gridline').call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(''));
+  plot.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(6).tickFormat((v) => `${d3.format('.1~f')(v)}×`));
   plot.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`)
     .call(d3.axisBottom(x).ticks(Math.max(2, Math.min(Math.floor(innerW / 70), NAT_LAST - py))).tickFormat(d3.format('d')));
 
-  plot.append('line').attr('class', 'ref-line')
-    .attr('x1', 0).attr('x2', innerW).attr('y1', y(1)).attr('y2', y(1));
+  plot.append('line').attr('class', 'ref-line').attr('x1', 0).attr('x2', innerW).attr('y1', y(1)).attr('y2', y(1));
   plot.append('text').attr('class', 'annotation')
     .attr('x', innerW - 4).attr('y', y(1) - 6).attr('text-anchor', 'end')
     .text(`1× = ${py} level`);
 
+  // the reader's guess
+  if (showGuess) {
+    plot.append('line').attr('class', 'guess-line').attr('x1', 0).attr('x2', innerW)
+      .attr('y1', y(state.guess)).attr('y2', y(state.guess));
+    plot.append('text').attr('class', 'guess-label').attr('x', 6).attr('y', y(state.guess) - 7)
+      .text(`Your guess: ${fmtX(state.guess)}`);
+  }
+
   const line = (key) => d3.line().x((d) => x(d.year)).y((d) => y(growth(d, key))).curve(d3.curveMonotoneX)(rows);
-  for (const s of NAT_SERIES) {
-    plot.append('path')
+  for (const s of series) {
+    const p = plot.append('path')
       .attr('d', line(s.key))
       .attr('fill', 'none')
       .attr('stroke', s.color)
-      .attr('stroke-width', s.dashed ? 1.5 : 2.5)
+      .attr('stroke-width', s.dashed ? 1.5 : s.key === 'home_price' ? 3 : 2.25)
       .attr('stroke-dasharray', s.dashed ? '5 4' : null)
       .attr('stroke-linecap', 'round');
+    if (reveal && s.key === 'home_price') drawIn(p, 1600, 150);
   }
 
-  // direct labels at the right end
   const labels = placeLabels(
-    NAT_SERIES.map((s) => ({ ...s, v: growth(last, s.key), y: y(growth(last, s.key)) })),
+    series.map((s) => ({ ...s, v: growth(last, s.key), y: y(growth(last, s.key)) })),
     17, 0, innerH,
   );
   const lab = plot.append('g').attr('transform', `translate(${innerW + 10},0)`);
   for (const l of labels) {
     const t = lab.append('text').attr('y', l.y).attr('dy', '0.35em');
-    t.append('tspan').attr('class', 'series-label').text(`${l.label} `);
+    t.append('tspan').attr('class', 'series-label').text(`${margin.right < 178 ? l.short : l.label} `);
     t.append('tspan').attr('class', 'series-value').text(fmtX(l.v));
+    if (reveal && l.key === 'home_price' && !REDUCE) {
+      t.attr('opacity', 0).transition().delay(1650).duration(300).attr('opacity', 1);
+    }
   }
 
-  // hover: crosshair + tooltip
+  // hover
   const hover = plot.append('g').style('display', 'none');
   hover.append('line').attr('class', 'crosshair').attr('y1', 0).attr('y2', innerH);
-  const hoverDots = NAT_SERIES.map((s) => hover.append('circle')
+  const hoverDots = series.map((s) => hover.append('circle')
     .attr('r', 4.5).attr('fill', s.color).attr('stroke', C.surface).attr('stroke-width', 2));
-
   plot.append('rect')
-    .attr('width', innerW).attr('height', innerH)
-    .attr('fill', 'transparent')
+    .attr('width', innerW).attr('height', innerH).attr('fill', 'transparent')
     .on('pointermove', (event) => {
       const [mx] = d3.pointer(event);
-      const year = Math.round(x.invert(mx));
-      const d = natByYear.get(Math.max(py, Math.min(NAT_LAST, year)));
+      const d = natByYear.get(Math.max(py, Math.min(NAT_LAST, Math.round(x.invert(mx)))));
       hover.style('display', null);
       hover.select('line').attr('x1', x(d.year)).attr('x2', x(d.year));
-      NAT_SERIES.forEach((s, i) => hoverDots[i].attr('cx', x(d.year)).attr('cy', y(growth(d, s.key))));
+      series.forEach((s, i) => hoverDots[i].attr('cx', x(d.year)).attr('cy', y(growth(d, s.key))));
       showTip(
         `<div class="tt-title">${d.year}</div>`
-        + NAT_SERIES.map((s) => ttRow(s.label, fmtX(growth(d, s.key)), s.color)).join('')
-        + ttRow('Years of income for a home', (d.home_price / d.income).toFixed(1)),
+        + series.map((s) => ttRow(s.label, fmtX(growth(d, s.key)), s.color)).join('')
+        + (state.revealed ? ttRow('Years of income for a home', (d.home_price / d.income).toFixed(1)) : ''),
         event,
       );
     })
@@ -327,43 +467,29 @@ function drawCity() {
   const series = allYears.map((year) => ({ year, v: cityByYear.get(year)?.rent_burden ?? null }));
   const statLast = yearStats.find((d) => d.year === last.year);
 
-  // ---- words ----
   const delta = last.rent_burden - first.rent_burden;
   const rentChg = (last.rent / first.rent - 1) * 100;
   const incChg = (last.income / first.income - 1) * 100;
   const pct0 = Math.round(first.rent_burden);
   const pct1 = Math.round(last.rent_burden);
-  document.querySelector('#city-title').textContent = delta > 0.5
+  $('#city-title').textContent = delta > 0.5
     ? `${shortName} renters now spend ${pct1}% of their income on rent, up from ${pct0}% in ${first.year}`
     : delta < -0.5
       ? `${shortName} renters spend less of their income on rent than in ${first.year}, even though rent rose ${fmtChg(rentChg)}`
       : `${shortName} renters spend about the same share of income on rent as in ${first.year} (${pct1}%)`;
-  document.querySelector('#city-readout').innerHTML =
+  $('#city-readout').innerHTML =
     `Median rent rose <strong>${fmtChg(rentChg)}</strong> (${fmtMoney(first.rent)} → ${fmtMoney(last.rent)} a month), `
     + `while median household income rose <strong>${fmtChg(incChg)}</strong>.`;
 
   const allLatest = metros.filter((d) => d.year === last.year);
   const medRatio = d3.median(allLatest, (d) => d.home_value / d.income);
   const rank = allLatest.filter((d) => d.rent_burden > last.rent_burden).length + 1;
-  document.querySelector('#city-stats').innerHTML = `
-    <div class="stat">
-      <p class="stat-label">Median rent, ${first.year} → ${last.year}</p>
-      <p class="stat-value">${fmtChg(rentChg)}</p>
-      <p class="stat-sub">vs. ${fmtChg(incChg)} for household income</p>
-    </div>
-    <div class="stat">
-      <p class="stat-label">Rent as a share of renters' income, ${last.year}</p>
-      <p class="stat-value">${fmtPct(last.rent_burden)}</p>
-      <p class="stat-sub">#${rank} highest of ${allLatest.length} metros</p>
-    </div>
-    <div class="stat">
-      <p class="stat-label">Years of income to buy the median home, ${last.year}</p>
-      <p class="stat-value">${(last.home_value / last.income).toFixed(1)}</p>
-      <p class="stat-sub">Median metro: ${medRatio.toFixed(1)}</p>
-    </div>`;
+  $('#city-stats').innerHTML =
+    entry(`Median rent, ${first.year} → ${last.year}`, fmtChg(rentChg), `vs. ${fmtChg(incChg)} for household income`)
+    + entry(`Share of renters' income spent on rent, ${last.year}`, fmtPct(last.rent_burden), `#${rank} highest of ${allLatest.length} metros`)
+    + entry(`Years of income to buy the median home, ${last.year}`, (last.home_value / last.income).toFixed(1), `Median metro: ${medRatio.toFixed(1)}`);
 
-  // ---- chart ----
-  const margin = { top: 20, right: 170, bottom: 36, left: 48 };
+  const margin = { top: 24, right: narrowRight('#chart-city'), bottom: 36, left: 44 };
   const { container, innerW, innerH, g: plot } = makeSvg('#chart-city', 360, margin);
   addLegend(container, [
     { label: state.city, color: C.city },
@@ -376,32 +502,22 @@ function drawCity() {
   const hi = d3.max([...yearStats.map((d) => d.q3), ...series.map((d) => d.v), 30].filter((v) => v != null));
   const y = d3.scaleLinear().domain([Math.min(lo, 30) - 1.5, hi + 1.5]).nice().range([innerH, 0]);
 
-  plot.append('g').attr('class', 'gridline')
-    .call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(''));
-  plot.append('g').attr('class', 'axis')
-    .call(d3.axisLeft(y).ticks(6).tickFormat((v) => `${v}%`));
+  plot.append('g').attr('class', 'gridline').call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(''));
+  plot.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(6).tickFormat((v) => `${v}%`));
   plot.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`)
     .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(innerW / 70))).tickFormat(d3.format('d')));
 
-  plot.append('path')
-    .datum(yearStats)
-    .attr('fill', C.band)
+  plot.append('path').datum(yearStats).attr('fill', C.band)
     .attr('d', d3.area().defined((d) => d.q1 != null).x((d) => x(d.year)).y0((d) => y(d.q1)).y1((d) => y(d.q3)));
-
-  plot.append('line').attr('class', 'ref-line')
-    .attr('x1', 0).attr('x2', innerW).attr('y1', y(30)).attr('y2', y(30));
-
-  plot.append('path')
-    .datum(yearStats)
+  plot.append('line').attr('class', 'ref-line').attr('x1', 0).attr('x2', innerW).attr('y1', y(30)).attr('y2', y(30));
+  plot.append('path').datum(yearStats)
     .attr('fill', 'none').attr('stroke', C.ink2).attr('stroke-width', 1.5).attr('stroke-dasharray', '5 4')
     .attr('d', d3.line().defined((d) => d.med != null).x((d) => x(d.year)).y((d) => y(d.med)));
 
-  plot.append('path')
-    .datum(series)
-    .attr('fill', 'none').attr('stroke', C.city).attr('stroke-width', 2.5).attr('stroke-linecap', 'round')
+  const cityLine = plot.append('path').datum(series).attr('class', 'city-line')
+    .attr('fill', 'none').attr('stroke', C.city).attr('stroke-width', 2.75).attr('stroke-linecap', 'round')
     .attr('d', d3.line().defined((d) => d.v != null).x((d) => x(d.year)).y((d) => y(d.v)));
-
-  plot.append('circle')
+  const endDot = plot.append('circle').attr('class', 'city-end')
     .attr('cx', x(last.year)).attr('cy', y(last.rent_burden)).attr('r', 4.5)
     .attr('fill', C.city).attr('stroke', C.surface).attr('stroke-width', 2);
 
@@ -410,25 +526,37 @@ function drawCity() {
     { label: 'Median metro', v: statLast.med, y: y(statLast.med) },
     { label: 'Rent-burdened', v: 30, y: y(30), muted: true },
   ], 18, 0, innerH);
-  const lab = plot.append('g').attr('transform', `translate(${innerW + 10},0)`);
+  const lab = plot.append('g').attr('class', 'city-labels').attr('transform', `translate(${innerW + 10},0)`);
   for (const l of labels) {
     const t = lab.append('text').attr('y', l.y).attr('dy', '0.35em');
     t.append('tspan').attr('class', l.muted ? 'series-value' : 'series-label').text(`${l.label} `);
     t.append('tspan').attr('class', 'series-value').text(l.muted ? 'line, 30%' : fmtPct(l.v));
   }
 
-  // gap note for 2020
   if (!yearsWithData.has(2020) && 2020 > METRO_FIRST && 2020 < METRO_LAST) {
     plot.append('text').attr('class', 'annotation')
-      .attr('x', x(2020)).attr('y', innerH - 8).attr('text-anchor', 'middle')
-      .text('no 2020 data');
+      .attr('x', x(2020)).attr('y', innerH - 8).attr('text-anchor', 'middle').text('no 2020 data');
+  }
+
+  // first time in view: draw the city line in
+  if (waitingToAnimate('city')) {
+    const L = cityLine.node().getTotalLength();
+    cityLine.attr('stroke-dasharray', `${L} ${L}`).attr('stroke-dashoffset', L);
+    endDot.attr('opacity', 0);
+    lab.attr('opacity', 0);
+    pending.city = () => {
+      d3.select('#chart-city .city-line').transition().duration(1400).ease(d3.easeCubicInOut)
+        .attr('stroke-dashoffset', 0)
+        .on('end', function () { d3.select(this).attr('stroke-dasharray', null); });
+      d3.select('#chart-city .city-end').transition().delay(1350).duration(250).attr('opacity', 1);
+      d3.select('#chart-city .city-labels').transition().delay(1350).duration(300).attr('opacity', 1);
+    };
   }
 
   const hover = plot.append('g').style('display', 'none');
   hover.append('line').attr('class', 'crosshair').attr('y1', 0).attr('y2', innerH);
   const dotCity = hover.append('circle').attr('r', 4.5).attr('fill', C.city).attr('stroke', C.surface).attr('stroke-width', 2);
   const dotMed = hover.append('circle').attr('r', 4).attr('fill', C.ink2).attr('stroke', C.surface).attr('stroke-width', 2);
-
   plot.append('rect')
     .attr('width', innerW).attr('height', innerH).attr('fill', 'transparent')
     .on('pointermove', (event) => {
@@ -455,13 +583,23 @@ function drawCity() {
 }
 
 // ---------------------------------------------------------------------------
-// Chart 3: every metro, rent growth vs income growth
+// Chart 3: every metro, with search, region filter and zoom
 // ---------------------------------------------------------------------------
+let scatterZoom = null;
+let scatterSvg = null;
+let scatterScales = null;
+
 function drawScatter() {
-  const n = scatterData.length;
-  const above = scatterData.filter((d) => d.rentChg > d.incomeChg).length;
+  const inRegion = (d) => state.region === 'All' || d.region === state.region;
+  const pool = scatterData.filter(inRegion);
+  const n = pool.length;
+  const above = pool.filter((d) => d.rentChg > d.incomeChg).length;
   const sel = scatterData.find((d) => d.metro === state.city);
   const shortName = state.city.split(',')[0];
+  const where = state.region === 'All' ? 'metro areas' : `${state.region} metro areas`;
+
+  $('#scatter-title').textContent =
+    `From ${METRO_FIRST} to ${METRO_LAST}, rent grew faster than income in ${d3.format('.0%')(above / n)} of ${where}`;
   let cityLine;
   if (!sel) {
     cityLine = `${state.city} isn't shown because it doesn't have estimates for both ${METRO_FIRST} and ${METRO_LAST}.`;
@@ -470,31 +608,27 @@ function drawScatter() {
   } else {
     cityLine = `${shortName} is an exception: income ${fmtChg(sel.incomeChg)}, rent ${fmtChg(sel.rentChg)}.`;
   }
-  document.querySelector('#scatter-title').textContent =
-    `From ${METRO_FIRST} to ${METRO_LAST}, rent grew faster than income in ${d3.format('.0%')(above / n)} of metro areas`;
-  document.querySelector('#scatter-readout').innerHTML =
-    `That's <strong>${above} of ${n}</strong> metros. ${cityLine}`;
+  $('#scatter-readout').innerHTML = `That's <strong>${above} of ${n}</strong>. ${cityLine}`;
 
-  const container = document.querySelector('#chart-scatter');
+  const container = $('#chart-scatter');
   const w = Math.max(320, container.clientWidth - 8);
-  const height = Math.min(560, Math.max(380, w * 0.6));
+  const height = Math.min(580, Math.max(400, w * 0.6));
   const margin = { top: 20, right: 24, bottom: 48, left: 76 };
-  const { innerW, innerH, g: plot } = makeSvg('#chart-scatter', height, margin);
+  const { svg, innerW, innerH, g: plot } = makeSvg('#chart-scatter', height, margin);
+  scatterSvg = svg;
 
   const ext = d3.extent([...scatterData.map((d) => d.incomeChg), ...scatterData.map((d) => d.rentChg)]);
   const domain = [Math.floor((ext[0] - 5) / 10) * 10, Math.ceil((ext[1] + 5) / 10) * 10];
   const x = d3.scaleLinear().domain(domain).range([0, innerW]);
   const y = d3.scaleLinear().domain(domain).range([innerH, 0]);
   const r = d3.scaleSqrt().domain([0, d3.max(scatterData, (d) => d.population)]).range([2.5, 24]);
+  scatterScales = { x, y, innerW, innerH };
 
-  plot.append('g').attr('class', 'gridline')
-    .call(d3.axisLeft(y).ticks(6).tickSize(-innerW).tickFormat(''));
-  plot.append('g').attr('class', 'gridline').attr('transform', `translate(0,${innerH})`)
-    .call(d3.axisBottom(x).ticks(6).tickSize(-innerH).tickFormat(''));
-  plot.append('g').attr('class', 'axis')
-    .call(d3.axisLeft(y).ticks(6).tickFormat((v) => `${v >= 0 ? '+' : ''}${v}%`));
-  plot.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`)
-    .call(d3.axisBottom(x).ticks(6).tickFormat((v) => `${v >= 0 ? '+' : ''}${v}%`));
+  const fmtAxis = (v) => `${v >= 0 ? '+' : ''}${v}%`;
+  const gridY = plot.append('g').attr('class', 'gridline');
+  const gridX = plot.append('g').attr('class', 'gridline').attr('transform', `translate(0,${innerH})`);
+  const axisY = plot.append('g').attr('class', 'axis');
+  const axisX = plot.append('g').attr('class', 'axis').attr('transform', `translate(0,${innerH})`);
   plot.append('text').attr('class', 'axis-title')
     .attr('x', innerW / 2).attr('y', innerH + 40).attr('text-anchor', 'middle')
     .text(`Change in median household income, ${METRO_FIRST}–${METRO_LAST}`);
@@ -502,28 +636,25 @@ function drawScatter() {
     .attr('transform', 'rotate(-90)').attr('x', -innerH / 2).attr('y', -60).attr('text-anchor', 'middle')
     .text(`Change in median rent, ${METRO_FIRST}–${METRO_LAST}`);
 
-  // y = x reference
-  plot.append('line').attr('class', 'ref-line')
-    .attr('x1', x(domain[0])).attr('y1', y(domain[0]))
-    .attr('x2', x(domain[1])).attr('y2', y(domain[1]));
-  plot.append('text').attr('class', 'annotation-strong')
-    .attr('x', 10).attr('y', 16)
-    .text('↑ Rent grew faster than income');
+  const clipId = 'scatter-clip';
+  plot.append('clipPath').attr('id', clipId).append('rect').attr('width', innerW).attr('height', innerH);
+  const inner = plot.append('g').attr('clip-path', `url(#${clipId})`);
+  const refLine = inner.append('line').attr('class', 'ref-line');
+  plot.append('text').attr('class', 'annotation-strong').attr('x', 10).attr('y', 16).text('↑ Rent grew faster than income');
   plot.append('text').attr('class', 'annotation')
-    .attr('x', innerW - 10).attr('y', innerH - 12).attr('text-anchor', 'end')
-    .text('Income grew faster than rent ↓');
+    .attr('x', innerW - 10).attr('y', innerH - 12).attr('text-anchor', 'end').text('Income grew faster than rent ↓');
 
-  const dots = plot.append('g').selectAll('circle')
+  const isSel = (d) => d.metro === state.city;
+  const dots = inner.append('g').selectAll('circle')
     .data(scatterData, (d) => d.metro)
     .join('circle')
-    .attr('class', (d) => `dot${d.metro === state.city ? ' selected' : ''}`)
-    .attr('cx', (d) => x(d.incomeChg))
-    .attr('cy', (d) => y(d.rentChg))
+    .attr('class', 'dot')
     .attr('r', (d) => r(d.population))
-    .attr('fill', (d) => (d.metro === state.city ? C.highlight : C.home))
-    .attr('fill-opacity', (d) => (d.metro === state.city ? 1 : 0.45))
-    .attr('stroke', (d) => (d.metro === state.city ? C.ink : C.surface))
-    .attr('stroke-width', (d) => (d.metro === state.city ? 2 : 1))
+    .attr('fill', (d) => (isSel(d) ? C.highlight : C.home))
+    .attr('fill-opacity', (d) => (isSel(d) ? 1 : inRegion(d) ? 0.45 : 0.06))
+    .attr('stroke', (d) => (isSel(d) ? C.ink : C.surface))
+    .attr('stroke-width', (d) => (isSel(d) ? 2 : 1))
+    .style('pointer-events', (d) => (inRegion(d) || isSel(d) ? null : 'none'))
     .on('pointerenter pointermove', (event, d) => {
       d3.select(event.currentTarget).attr('fill-opacity', 1);
       showTip(
@@ -536,38 +667,236 @@ function drawScatter() {
       );
     })
     .on('pointerleave', (event, d) => {
-      d3.select(event.currentTarget).attr('fill-opacity', d.metro === state.city ? 1 : 0.45);
+      d3.select(event.currentTarget).attr('fill-opacity', isSel(d) ? 1 : 0.45);
       hideTip();
     })
     .on('click', (event, d) => setCity(d.metro));
+  dots.filter(isSel).raise();
 
-  dots.filter((d) => d.metro === state.city).raise();
+  const selLabel = inner.append('text').attr('class', 'annotation-strong')
+    .attr('paint-order', 'stroke').attr('stroke', C.surface).attr('stroke-width', 4)
+    .text(sel ? shortName : '');
 
-  if (sel) {
-    const sx = x(sel.incomeChg);
-    const sy = y(sel.rentChg);
-    const right = sx < innerW - 140;
-    plot.append('text').attr('class', 'annotation-strong')
-      .attr('x', sx + (right ? 1 : -1) * (r(sel.population) + 6))
-      .attr('y', sy + 4)
-      .attr('text-anchor', right ? 'start' : 'end')
-      .attr('paint-order', 'stroke').attr('stroke', C.surface).attr('stroke-width', 4)
-      .text(shortName);
+  // position everything for a given zoom transform
+  function render(t) {
+    const zx = t.rescaleX(x);
+    const zy = t.rescaleY(y);
+    const xt = Math.max(3, Math.min(6, Math.floor(innerW / 80)));
+    gridY.call(d3.axisLeft(zy).ticks(6).tickSize(-innerW).tickFormat(''));
+    gridX.call(d3.axisBottom(zx).ticks(xt).tickSize(-innerH).tickFormat(''));
+    axisY.call(d3.axisLeft(zy).ticks(6).tickFormat(fmtAxis));
+    axisX.call(d3.axisBottom(zx).ticks(xt).tickFormat(fmtAxis));
+    const lo = Math.min(zx.domain()[0], zy.domain()[0]);
+    const hi = Math.max(zx.domain()[1], zy.domain()[1]);
+    refLine.attr('x1', zx(lo)).attr('y1', zy(lo)).attr('x2', zx(hi)).attr('y2', zy(hi));
+    dots.attr('cx', (d) => zx(d.incomeChg)).attr('cy', (d) => zy(d.rentChg));
+    if (sel) {
+      const sx = zx(sel.incomeChg);
+      const sy = zy(sel.rentChg);
+      const right = sx < innerW - 140;
+      selLabel.attr('x', sx + (right ? 1 : -1) * (r(sel.population) + 6)).attr('y', sy + 4)
+        .attr('text-anchor', right ? 'start' : 'end');
+    }
   }
+
+  scatterZoom = d3.zoom()
+    .scaleExtent([1, 8])
+    .extent([[0, 0], [innerW, innerH]])
+    .translateExtent([[0, 0], [innerW, innerH]])
+    // trackpad pinch (ctrl+wheel) zooms; plain scrolling keeps scrolling the page
+    .filter((event) => (event.type === 'wheel' ? event.ctrlKey : !event.button))
+    .on('zoom', (event) => {
+      state.zoom = event.transform;
+      hideTip();
+      render(event.transform);
+    });
+  // zoom acts on the plot area only
+  plot.insert('rect', ':first-child').attr('width', innerW).attr('height', innerH).attr('fill', 'transparent');
+  plot.call(scatterZoom).call(scatterZoom.transform, state.zoom);
+  render(state.zoom);
+
+  // first time in view: dots grow in
+  if (waitingToAnimate('scatter')) {
+    dots.attr('r', 0);
+    pending.scatter = () => {
+      d3.selectAll('#chart-scatter circle.dot')
+        .transition().delay((d, i) => 200 + i * 2.5).duration(450).ease(d3.easeBackOut)
+        .attr('r', (d) => r(d.population));
+    };
+  }
+}
+
+function zoomTo(metro, scale = 3) {
+  const d = scatterData.find((m) => m.metro === metro);
+  if (!d || !scatterScales) return;
+  const { x, y, innerW, innerH } = scatterScales;
+  const t = d3.zoomIdentity
+    .translate(innerW / 2, innerH / 2)
+    .scale(scale)
+    .translate(-x(d.incomeChg), -y(d.rentChg));
+  d3.select('#chart-scatter svg > g').transition().duration(dur(700)).call(scatterZoom.transform, t);
+}
+
+$('#zoom-in').addEventListener('click', () => d3.select('#chart-scatter svg > g').transition().duration(dur(300)).call(scatterZoom.scaleBy, 1.6));
+$('#zoom-out').addEventListener('click', () => d3.select('#chart-scatter svg > g').transition().duration(dur(300)).call(scatterZoom.scaleBy, 1 / 1.6));
+$('#zoom-reset').addEventListener('click', () => d3.select('#chart-scatter svg > g').transition().duration(dur(500)).call(scatterZoom.transform, d3.zoomIdentity));
+
+const search = $('#scatter-search');
+function runSearch() {
+  const q = search.value.trim().toLowerCase();
+  if (!q) return;
+  const match = latestMetros.find((m) => m.toLowerCase() === q)
+    ?? latestMetros.find((m) => m.toLowerCase().startsWith(q));
+  if (!match) return;
+  search.value = match;
+  if (state.region !== 'All' && regionOf.get(stateOf(match)) !== state.region) setRegion('All');
+  setCity(match);
+  zoomTo(match);
+}
+search.addEventListener('change', runSearch);
+search.addEventListener('keydown', (e) => { if (e.key === 'Enter') runSearch(); });
+
+function setRegion(region) {
+  state.region = region;
+  document.querySelectorAll('#region-chips .chip').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.region === region));
+  });
+  drawScatter();
+}
+document.querySelectorAll('#region-chips .chip').forEach((b) => {
+  b.addEventListener('click', () => setRegion(b.dataset.region));
+});
+
+// ---------------------------------------------------------------------------
+// Chart 4: down-payment calculator
+// ---------------------------------------------------------------------------
+const saveInput = $('#save-rate');
+saveInput.addEventListener('input', () => {
+  state.saveRate = +saveInput.value / 100;
+  $('#save-out').textContent = `${saveInput.value}%`;
+  drawCalc({ animate: true });
+});
+document.querySelectorAll('#dp-group button').forEach((b) => {
+  b.addEventListener('click', () => {
+    state.downPct = +b.dataset.dp;
+    document.querySelectorAll('#dp-group button').forEach((o) => o.setAttribute('aria-checked', String(o === b)));
+    drawCalc({ animate: true });
+  });
+});
+
+let calcPrev = null; // previous bar widths, so bars slide from old to new values
+
+function drawCalc({ animate = false } = {}) {
+  const py = state.parentYear;
+  const s = state.saveRate;
+  const dp = state.downPct;
+  const years = (price, income) => (dp * price) / (s * income);
+  const nThen = natByYear.get(py);
+  const nNow = natByYear.get(NAT_LAST);
+  const rows = byMetro.get(state.city);
+  const cFirst = rows[0];
+  const cLast = rows.at(-1);
+  const shortName = state.city.split(',')[0];
+
+  const bars = [
+    { id: 'us-then', label: `United States, ${py}`, sub: 'when your parents were 22', v: years(nThen.home_price, nThen.income), era: 'then' },
+    { id: 'us-now', label: `United States, ${NAT_LAST}`, sub: 'today', v: years(nNow.home_price, nNow.income), era: 'now' },
+    { id: 'city-then', label: `${shortName}, ${cFirst.year}`, sub: 'earliest city data', v: years(cFirst.home_value, cFirst.income), era: 'then' },
+    { id: 'city-now', label: `${shortName}, ${cLast.year}`, sub: 'today', v: years(cLast.home_value, cLast.income), era: 'now' },
+  ];
+  const [usThen, usNow, cityThen, cityNow] = bars;
+  const pctS = d3.format('.0%')(s);
+  const pctDp = dp === 0.035 ? '3.5%' : d3.format('.0%')(dp);
+
+  const harder = usNow.v > usThen.v;
+  $('#calc-title').textContent = harder
+    ? '"Just save more" doesn\'t work the way it used to'
+    : `Compared with ${py}, saving up is a little easier today`;
+  $('#calc-answer').innerHTML =
+    `Saving <strong>${pctS}</strong> of income, a <strong>${pctDp}</strong> down payment on the typical U.S. home takes `
+    + `<strong>${fmtYears(usNow.v)}</strong> today. In ${py}, when your parents were 22, it took <strong>${fmtYears(usThen.v)}</strong>. `
+    + `In ${shortName}, it takes <strong>${fmtYears(cityNow.v)}</strong>.`;
+
+  const needNat = s * (usNow.v / usThen.v) * 100;
+  const needCity = s * (cityNow.v / cityThen.v) * 100;
+  const citySentence = cityNow.v > cityThen.v
+    ? `In ${shortName}, keeping pace with ${cFirst.year} would take <strong>${d3.format('.0f')(needCity)}%</strong>. `
+    : `In ${shortName}, homes cost a little less relative to income than at the ${cFirst.year} housing peak, but saving up still takes ${fmtYears(cityNow.v)}. `;
+  $('#takeaway').innerHTML = harder
+    ? `To save up as fast as your parents could in ${py}, you'd have to set aside <strong>${d3.format('.0f')(needNat)}%</strong> of your income instead of ${pctS}. `
+      + citySentence
+      + 'The gap comes from what homes cost compared with what people earn, not from how much anyone saves.'
+    : `${py} was near the peak of the housing bubble, when homes cost an unusually large share of income, so saving up is a bit faster today. `
+      + 'Try an earlier year to see how much the math has changed since then.';
+
+  // ---- chart ----
+  const container = $('#chart-calc');
+  const narrow = container.clientWidth < 560;
+  const margin = { top: 16, right: 84, bottom: 16, left: narrow ? 172 : 210 };
+  const rowH = 46;
+  const gapH = 22;
+  const height = margin.top + margin.bottom + rowH * 4 + gapH;
+  const { innerW, g: plot } = makeSvg('#chart-calc', height, margin);
+
+  const x = d3.scaleLinear().domain([0, Math.max(d3.max(bars, (d) => d.v), 5)]).nice().range([0, innerW]);
+  const yPos = (i) => i * rowH + (i >= 2 ? gapH : 0);
+
+  plot.append('g').attr('class', 'gridline').attr('transform', `translate(0,${yPos(3) + rowH})`)
+    .call(d3.axisBottom(x).ticks(5).tickSize(-(yPos(3) + rowH)).tickFormat(''));
+
+  const row = plot.selectAll('g.bar-row').data(bars).join('g')
+    .attr('class', 'bar-row').attr('transform', (d, i) => `translate(0,${yPos(i)})`);
+  row.append('text').attr('class', 'bar-label').attr('x', -12).attr('y', rowH / 2 - 4).attr('text-anchor', 'end').text((d) => d.label);
+  row.append('text').attr('class', 'bar-sub').attr('x', -12).attr('y', rowH / 2 + 12).attr('text-anchor', 'end').text((d) => d.sub);
+
+  const barH = 22;
+  const startW = (d) => {
+    if (calcPrev && calcPrev[d.id] != null && animate) return calcPrev[d.id];
+    return waitingToAnimate('calc') ? 0 : x(d.v);
+  };
+  const rects = row.append('rect').attr('class', 'calc-bar')
+    .attr('y', (rowH - barH) / 2).attr('height', barH).attr('rx', 3)
+    .attr('fill', (d) => (d.era === 'now' ? C.now : C.then))
+    .attr('width', startW);
+  const values = row.append('text').attr('class', 'bar-value')
+    .attr('y', rowH / 2).attr('dy', '0.35em')
+    .attr('x', (d) => startW(d) + 8)
+    .text((d) => fmtYears(d.v));
+
+  const finish = () => {
+    rects.transition().duration(dur(animate ? 300 : 900)).ease(d3.easeCubicOut).attr('width', (d) => x(d.v));
+    values.transition().duration(dur(animate ? 300 : 900)).ease(d3.easeCubicOut).attr('x', (d) => x(d.v) + 8);
+  };
+  if (waitingToAnimate('calc') && !animate) {
+    values.attr('opacity', 0);
+    pending.calc = () => {
+      d3.selectAll('#chart-calc rect.calc-bar').transition().duration(900).ease(d3.easeCubicOut).attr('width', (d) => x(d.v));
+      d3.selectAll('#chart-calc text.bar-value').attr('x', (d) => x(d.v) + 8)
+        .transition().delay(700).duration(300).attr('opacity', 1);
+    };
+  } else {
+    finish();
+  }
+  calcPrev = Object.fromEntries(bars.map((d) => [d.id, x(d.v)]));
 }
 
 // ---------------------------------------------------------------------------
 // Draw + redraw on resize
 // ---------------------------------------------------------------------------
+syncControls();
 function drawAll() {
   drawNational();
   drawCity();
   drawScatter();
+  drawCalc();
 }
 drawAll();
 
 let resizeTimer;
+let lastWidth = window.innerWidth;
 window.addEventListener('resize', () => {
+  if (window.innerWidth === lastWidth) return; // ignore mobile toolbar height changes
+  lastWidth = window.innerWidth;
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(drawAll, 150);
 });

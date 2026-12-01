@@ -1,156 +1,238 @@
+/* ------------------------------------------------------------------
+   Tokens
+   Ledger paper, slate ink. Newsreader (news serif) for reading,
+   Public Sans (the U.S. government's typeface) for labels and data.
+------------------------------------------------------------------- */
 :root {
-  --page: #f9f9f7;
-  --surface: #fcfcfb;
-  --ink: #0b0b0b;
-  --ink-2: #52514e;
-  --ink-3: #8a8984;
-  --grid: #e4e3df;
-  --rule: #d6d5d0;
+  --paper: #f1f3ee;
+  --paper-2: #e8ebe4;
+  --surface: #fbfbf8;
+  --ink: #1e2732;
+  --ink-2: #4e5966;
+  --ink-3: #87909a;
+  --rule: #d3d8d0;
+  --ledger: #dfe4dc;
 
-  --home: #2a78d6;    /* series 1: home prices */
-  --rent: #eb6834;    /* series 2: rent */
-  --income: #1baf7a;  /* series 3: income */
-  --overall: #9a9993; /* reference: overall prices */
-  --city: #2a78d6;
-  --highlight: #eb6834;
+  --home: #2a78d6;
+  --rent: #eb6834;
+  --income: #1baf7a;
+  --overall: #9a9993;
+  --focus: #2a78d6;
 
-  --measure: 720px;
-  --wide: 960px;
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: var(--ink);
-  background: var(--page);
-  line-height: 1.55;
+  --serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --measure: 40rem;
+  --wide: 62rem;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; }
 
-a { color: var(--home); }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
 
-/* ---------- hero ---------- */
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--home); text-underline-offset: 2px; }
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* ------------------------------------------------------------------
+   Hero: a fill-in-the-blank sentence on ledger paper
+------------------------------------------------------------------- */
 .hero {
-  max-width: var(--wide);
-  margin: 0 auto;
-  padding: 72px 24px 32px;
-}
-.kicker {
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink-2);
-  margin: 0 0 12px;
-}
-h1 {
-  font-size: clamp(2rem, 4.5vw, 3.1rem);
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-  margin: 0 0 20px;
-  max-width: 20ch;
-}
-.dek {
-  font-size: 1.2rem;
-  color: var(--ink-2);
-  max-width: var(--measure);
-  margin: 0 0 16px;
-}
-.team { font-size: 0.9rem; color: var(--ink-3); margin: 0; }
-
-/* ---------- sticky controls ---------- */
-.controls {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 40px;
-  justify-content: center;
-  padding: 14px 24px;
-  background: rgba(249, 249, 247, 0.94);
-  backdrop-filter: blur(6px);
-  border-top: 1px solid var(--rule);
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 39px, rgba(30, 39, 50, 0.06) 39px 40px),
+    var(--paper);
   border-bottom: 1px solid var(--rule);
 }
-.control { display: flex; flex-direction: column; gap: 4px; }
-.control-label { font-size: 0.8rem; font-weight: 600; color: var(--ink-2); }
-.control-hint { font-size: 0.75rem; color: var(--ink-3); max-width: 280px; }
-.control-row { display: flex; align-items: center; gap: 12px; }
-#parent-year { width: 220px; accent-color: var(--ink); }
-#parent-year-out {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  font-size: 1.15rem;
-  min-width: 3.2em;
-}
-#city {
-  font: inherit;
-  font-size: 1rem;
-  padding: 6px 10px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  background: var(--surface);
-  min-width: 240px;
-}
-
-/* ---------- story sections ---------- */
-main { padding-bottom: 40px; }
-.step, .writeup {
+.hero-inner {
   max-width: var(--wide);
   margin: 0 auto;
-  padding: 64px 24px 16px;
+  padding: 96px 24px 72px;
 }
-.beat {
-  display: inline-block;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+h1 {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(2.5rem, 6.2vw, 4.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  margin: 0 0 28px;
+  max-width: 15ch;
+  font-variation-settings: "opsz" 72;
+}
+.dek {
+  font-size: 1.3rem;
+  line-height: 1.5;
   color: var(--ink-2);
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  padding: 2px 10px;
+  max-width: 34rem;
+  margin: 0 0 40px;
+}
+.madlib {
+  font-size: clamp(1.45rem, 2.8vw, 2rem);
+  line-height: 1.55;
+  max-width: 44rem;
   margin: 0 0 12px;
 }
-h2 {
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  margin: 0 0 12px;
-  max-width: 30ch;
+.inline-select {
+  font: inherit;
+  font-weight: 500;
+  color: var(--home);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid var(--home);
+  border-radius: 0;
+  padding: 0 1.4em 0 2px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%232a78d6' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 4px center;
+  background-size: 0.55em;
+  max-width: 100%;
 }
-.readout {
-  font-size: 1.12rem;
-  max-width: var(--measure);
-  margin: 0 0 20px;
-}
-.readout strong { font-variant-numeric: tabular-nums; }
-.note {
+.inline-select:hover { background-color: rgba(42, 120, 214, 0.07); }
+.hint {
+  font-family: var(--sans);
   font-size: 0.85rem;
-  color: var(--ink-2);
-  max-width: var(--measure);
-  margin: 12px 0 0;
+  color: var(--ink-3);
+  margin: 0 0 48px;
+  max-width: 36rem;
 }
-.placeholder {
-  max-width: var(--measure);
-  padding: 20px 24px;
-  border: 1.5px dashed var(--rule);
-  border-radius: 10px;
+.byline {
+  font-family: var(--sans);
+  font-size: 0.9rem;
   color: var(--ink-2);
+  margin: 0;
 }
 
-/* ---------- charts ---------- */
+/* ------------------------------------------------------------------
+   Follow bar: slides in once the hero leaves the screen
+------------------------------------------------------------------- */
+.followbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 32px;
+  padding: 10px 24px;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  color: var(--ink-2);
+  background: rgba(241, 243, 238, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
+  transform: translateY(-110%);
+  transition: transform 220ms ease;
+}
+.followbar.visible { transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) { .followbar { transition: none; } }
+.followbar label { display: inline-flex; align-items: center; gap: 8px; }
+.bar-select {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--surface);
+  max-width: 14rem;
+}
+
+/* ------------------------------------------------------------------
+   Story sections
+------------------------------------------------------------------- */
+main { padding-bottom: 48px; }
+.step {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 104px 24px 8px;
+}
+.conj {
+  font-style: italic;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1;
+  color: var(--ink-3);
+  margin: 0 0 14px;
+}
+h2 {
+  font-weight: 500;
+  font-size: clamp(1.6rem, 3.2vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  margin: 0 0 16px;
+  max-width: 30ch;
+  font-variation-settings: "opsz" 48;
+}
+.readout {
+  max-width: var(--measure);
+  margin: 0 0 24px;
+}
+.readout strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------------
+   Figures
+------------------------------------------------------------------- */
+.figure { margin: 0; }
+.figure-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin: 0 0 10px;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+.year-scrub { display: inline-flex; align-items: center; gap: 10px; }
+.year-scrub input { width: 220px; accent-color: var(--ink); }
+.year-scrub output {
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  min-width: 2.6em;
+}
 .chart {
   background: var(--surface);
-  border: 1px solid var(--grid);
-  border-radius: 10px;
-  padding: 8px 4px 4px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 6px 4px 2px;
   position: relative;
+  overflow: hidden;
 }
-.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--sans); }
+figcaption {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+  max-width: var(--measure);
+  margin: 10px 0 0;
+}
+
 .axis text { fill: var(--ink-2); font-size: 12px; }
 .axis path, .axis line { stroke: var(--rule); }
 .axis .domain { display: none; }
-.gridline line { stroke: var(--grid); }
+.gridline line { stroke: #e7eae3; }
 .gridline .domain { display: none; }
 .axis-title { fill: var(--ink-2); font-size: 12px; }
 .series-label { font-size: 13px; font-weight: 600; fill: var(--ink); }
@@ -159,58 +241,210 @@ h2 {
 .annotation-strong { font-size: 12.5px; fill: var(--ink); font-weight: 600; }
 .ref-line { stroke: var(--ink-3); stroke-dasharray: 4 4; stroke-width: 1; }
 .crosshair { stroke: var(--ink-3); stroke-width: 1; pointer-events: none; }
+.guess-line { stroke: var(--home); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.guess-label { font-size: 12.5px; font-weight: 600; fill: var(--home); }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 18px;
-  font-size: 0.85rem;
+  font-family: var(--sans);
+  font-size: 0.8rem;
   color: var(--ink-2);
-  padding: 4px 16px 0;
+  padding: 6px 14px 0;
 }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
 .swatch.dashed { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important; }
-.swatch.band { height: 10px; border-radius: 3px; }
+.swatch.band { height: 10px; border-radius: 2px; }
 
-.dot { cursor: pointer; transition: opacity 150ms; }
-.dot.selected { stroke: var(--ink); stroke-width: 2px; }
+.dot { cursor: pointer; }
 
-/* ---------- stat cards ---------- */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-  margin-top: 16px;
-}
-.stat {
+/* ------------------------------------------------------------------
+   Guess
+------------------------------------------------------------------- */
+.guess {
+  max-width: var(--measure);
+  margin: 0 0 28px;
+  padding: 20px 22px;
   background: var(--surface);
-  border: 1px solid var(--grid);
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-left: 3px solid var(--home);
 }
-.stat-label { font-size: 0.8rem; color: var(--ink-2); margin: 0 0 6px; }
-.stat-value {
+.guess-q { margin: 0 0 14px; font-size: 1.2rem; }
+.guess-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; font-family: var(--sans); }
+.guess-row input { flex: 1 1 200px; accent-color: var(--home); }
+.guess-row output {
+  font-family: var(--serif);
   font-size: 1.6rem;
-  font-weight: 700;
+  font-weight: 600;
+  color: var(--home);
+  min-width: 3.2em;
   font-variant-numeric: tabular-nums;
-  margin: 0;
-  line-height: 1.15;
 }
-.stat-value .arrow { color: var(--ink-3); font-weight: 400; margin: 0 4px; }
-.stat-sub { font-size: 0.82rem; color: var(--ink-2); margin: 4px 0 0; }
+.guess-help { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-3); margin: 10px 0 0; }
+.guess-result {
+  max-width: var(--measure);
+  margin: 0 0 24px;
+  font-size: 1.2rem;
+}
+.guess-result .again {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  margin-left: 6px;
+}
 
-/* ---------- tooltip ---------- */
+.btn {
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--ink);
+  border: none;
+  border-radius: 4px;
+  padding: 10px 18px;
+  cursor: pointer;
+}
+.btn:hover { background: #33404e; }
+.text-btn {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--home);
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------
+   Ledger figures (then -> now numbers)
+------------------------------------------------------------------- */
+.ledger {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 20px 32px;
+  margin-top: 32px;
+}
+.ledger[hidden] { display: none; }
+.entry { border-top: 2px solid var(--ink); padding-top: 10px; }
+.entry-label { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-2); margin: 0 0 4px; }
+.entry-value {
+  font-size: 1.85rem;
+  font-weight: 500;
+  line-height: 1.15;
+  margin: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.entry-value .arrow { color: var(--ink-3); font-weight: 400; margin: 0 6px; }
+.entry-sub { font-family: var(--sans); font-size: 0.8rem; color: var(--ink-2); margin: 4px 0 0; }
+
+/* ------------------------------------------------------------------
+   Scatter tools
+------------------------------------------------------------------- */
+.scatter-tools { justify-content: space-between; }
+.search { display: inline-flex; align-items: center; gap: 8px; }
+.search input {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  width: 15rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.zoom-btns { display: inline-flex; align-items: center; gap: 6px; }
+.icon-btn {
+  font-family: var(--sans);
+  font-size: 1rem;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------------
+   Calculator
+------------------------------------------------------------------- */
+.calc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 48px;
+  margin: 0 0 28px;
+  font-family: var(--sans);
+}
+.calc-control { display: flex; flex-direction: column; gap: 10px; min-width: 16rem; }
+.calc-label { font-size: 0.9rem; color: var(--ink-2); }
+.calc-label output { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+#save-rate { width: 100%; max-width: 22rem; accent-color: var(--ink); }
+.segmented { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; width: fit-content; }
+.segmented button {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  padding: 7px 14px;
+  border: none;
+  border-right: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.segmented button:last-child { border-right: none; }
+.segmented button[aria-checked="true"] { background: var(--ink); color: #fff; }
+.calc-answer {
+  font-size: 1.35rem;
+  line-height: 1.45;
+  max-width: 44rem;
+  margin: 0 0 24px;
+}
+.calc-answer strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar-label { font-size: 13px; fill: var(--ink); }
+.bar-sub { font-size: 11.5px; fill: var(--ink-2); }
+@media (max-width: 640px) {
+  .bar-label { font-size: 12px; }
+  .bar-sub { font-size: 10.5px; }
+  .series-label { font-size: 12px; }
+}
+.bar-value { font-size: 13px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.takeaway {
+  font-size: 1.35rem;
+  line-height: 1.5;
+  max-width: 44rem;
+  margin: 40px 0 0;
+  padding-top: 20px;
+  border-top: 2px solid var(--ink);
+}
+
+/* ------------------------------------------------------------------
+   Tooltip
+------------------------------------------------------------------- */
 .tooltip {
   position: fixed;
-  z-index: 20;
+  z-index: 40;
   pointer-events: none;
+  font-family: var(--sans);
   background: var(--surface);
   border: 1px solid var(--rule);
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(30, 39, 50, 0.12);
   padding: 8px 12px;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   line-height: 1.45;
   min-width: 160px;
   max-width: 280px;
@@ -220,15 +454,29 @@ h2 {
 .tooltip .tt-key { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
 .tooltip .tt-val { font-variant-numeric: tabular-nums; font-weight: 600; }
 
-/* ---------- writeup + footer ---------- */
-.writeup { border-top: 1px solid var(--rule); margin-top: 48px; }
-.writeup h3 { font-size: 1.1rem; margin: 24px 0 8px; }
+/* ------------------------------------------------------------------
+   Writeup + footer
+------------------------------------------------------------------- */
+.writeup {
+  max-width: var(--wide);
+  margin: 104px auto 0;
+  padding: 40px 24px 0;
+  border-top: 1px solid var(--rule);
+}
+.writeup h3 { font-size: 1.2rem; font-weight: 600; margin: 28px 0 8px; }
 .writeup p { max-width: var(--measure); color: var(--ink-2); }
 footer {
   max-width: var(--wide);
   margin: 0 auto;
-  padding: 24px 24px 64px;
-  font-size: 0.85rem;
+  padding: 24px 24px 72px;
+  font-family: var(--sans);
+  font-size: 0.82rem;
   color: var(--ink-2);
   border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 640px) {
+  .hero-inner { padding: 64px 20px 48px; }
+  .step { padding: 72px 20px 8px; }
+  .search input { width: 100%; }
 }

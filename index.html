@@ -5,71 +5,135 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Can We Afford to Live Like Our Parents Did?</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
-  <link rel="stylesheet" href="style.css">
-  <script src="main.js" type="module"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=5">
+  <script src="main.js?v=5" type="module"></script>
 </head>
 <body>
-  <header class="hero">
-    <h1>Your parents could afford a place of their own at 22.<br>Can you?</h1>
-    <p class="dek">
-      Incomes have gone up since our parents were young, but rent and home prices have gone up faster.
-      Pick the year your parents turned 22 and the city you live in, and see how the math has changed.
-    </p>
-    <p class="team">Sadhana Tadepalli · Audrey Miller · Saahithi Myneedu</p>
+  <header class="hero" id="hero">
+    <div class="hero-inner">
+      <h1>Your parents could afford a place of their own at 22. Can you?</h1>
+      <p class="dek">
+        Incomes have gone up since our parents were young, but rent and home prices have gone up faster.
+        Fill in the blanks and see how the math has changed for you.
+      </p>
+      <p class="madlib">
+        My parents turned 22 in
+        <select id="hero-year" class="inline-select" aria-label="Year your parents turned 22"></select>.
+        I live in or near
+        <select id="hero-city" class="inline-select" aria-label="Metro area you live in"></select>.
+      </p>
+      <p class="hint">Cities are metro areas: a central city plus the counties around it. Small towns are counted in their nearest metro.</p>
+      <p class="byline">By Sadhana Tadepalli, Audrey Miller and Saahithi Myneedu</p>
+    </div>
   </header>
 
-  <nav class="controls" aria-label="Personalize the story">
-    <label class="control">
-      <span class="control-label">My parents turned 22 in</span>
-      <span class="control-row">
-        <input id="parent-year" type="range" min="1984" max="2005" value="1995" step="1">
-        <output id="parent-year-out" for="parent-year">1995</output>
-      </span>
-    </label>
-    <label class="control">
-      <span class="control-label">I live in or near</span>
-      <select id="city"></select>
-      <span class="control-hint">Metro areas only. Small towns are counted in their nearest metro.</span>
-    </label>
+  <!-- Follows the reader once the hero scrolls away -->
+  <nav class="followbar" id="followbar" aria-label="Your choices">
+    <label>Parents turned 22 in <select id="bar-year" class="bar-select"></select></label>
+    <label>Living in <select id="bar-city" class="bar-select"></select></label>
   </nav>
 
   <main>
     <!-- AND -->
     <section class="step" id="and">
-      <p class="beat">And</p>
-      <h2 id="national-title">Since your parents were 22, housing has outgrown income</h2>
+      <p class="conj">And,</p>
+      <h2 id="national-title">Since your parents were 22, incomes have gone up</h2>
       <p id="national-readout" class="readout"></p>
-      <div class="chart" id="chart-national" role="img" aria-label="Growth of home prices, rent, income and overall prices since the selected year"></div>
-      <div class="stats" id="national-stats"></div>
-      <p class="note">National data from FRED, 1984–2025. Each line shows how many times its starting value it has grown since the year you picked. Hover to compare any year.</p>
+
+      <div class="guess" id="guess">
+        <p class="guess-q" id="guess-q"></p>
+        <div class="guess-row">
+          <input id="guess-input" type="range" min="1" max="6" step="0.1" value="2" aria-label="Your guess, in times as expensive">
+          <output id="guess-out" for="guess-input">2.0×</output>
+          <button id="guess-btn" class="btn" type="button">Show me</button>
+        </div>
+        <p class="guess-help">Drag to set your guess. The dashed line on the chart moves with it.</p>
+      </div>
+      <p class="guess-result" id="guess-result" hidden></p>
+
+      <figure class="figure">
+        <div class="figure-tools">
+          <label class="year-scrub">Start the chart in
+            <input id="parent-year" type="range" min="1984" max="2005" value="1995" step="1">
+            <output id="parent-year-out" for="parent-year">1995</output>
+          </label>
+        </div>
+        <div class="chart" id="chart-national" role="img" aria-label="Growth of home prices, rent, income and overall prices since the selected year"></div>
+        <figcaption>National data from FRED, 1984–2025. Each line shows how many times its starting value it has grown since the year you picked. Hover to compare any year.</figcaption>
+      </figure>
+      <div class="ledger" id="national-stats" hidden></div>
     </section>
 
     <!-- BUT -->
     <section class="step" id="but">
-      <p class="beat">But</p>
+      <p class="conj">But,</p>
       <h2 id="city-title">In your city, rent takes a bigger share of income</h2>
       <p id="city-readout" class="readout"></p>
-      <div class="chart" id="chart-city" role="img" aria-label="Rent as a share of income in the selected city compared with all metro areas"></div>
-      <div class="stats" id="city-stats"></div>
-      <p class="note">Each city here is a metropolitan area: a central city plus the surrounding counties tied to it (the San Diego metro, for example, is all of San Diego County). The Census only publishes yearly estimates for areas with at least 65,000 people, so smaller towns don't appear on their own. Pick the metro area you live in or closest to. Data: American Community Survey 1-year estimates, 2005–2025. The Census did not publish standard 1-year estimates for 2020, so that year is a gap. The gray band covers the middle half of all metro areas.</p>
+      <figure class="figure">
+        <div class="chart" id="chart-city" role="img" aria-label="Rent as a share of income in the selected city compared with all metro areas"></div>
+        <figcaption>American Community Survey 1-year estimates, 2005–2025, for metro areas of 65,000+ people. The Census did not publish standard 1-year estimates for 2020, so that year is a gap. The shaded band covers the middle half of all metro areas.</figcaption>
+      </figure>
+      <div class="ledger" id="city-stats"></div>
     </section>
 
     <section class="step" id="every-city">
-      <p class="beat">It's not just you</p>
+      <p class="conj">It's not just you.</p>
       <h2 id="scatter-title">Rent grew faster than income in most metro areas</h2>
       <p id="scatter-readout" class="readout"></p>
-      <div class="chart" id="chart-scatter" role="img" aria-label="Scatterplot of income growth against rent growth for every metro area"></div>
-      <p class="note">One dot per metro area, sized by population, comparing 2005 with 2025. Hover a dot for details; click one to make it your city.</p>
+      <figure class="figure">
+        <div class="figure-tools scatter-tools">
+          <label class="search">Find a city
+            <input id="scatter-search" type="search" list="metro-list" placeholder="Start typing, e.g. Denver" autocomplete="off">
+            <datalist id="metro-list"></datalist>
+          </label>
+          <div class="chips" role="group" aria-label="Filter by region" id="region-chips">
+            <button type="button" class="chip" data-region="All" aria-pressed="true">All</button>
+            <button type="button" class="chip" data-region="Northeast" aria-pressed="false">Northeast</button>
+            <button type="button" class="chip" data-region="Midwest" aria-pressed="false">Midwest</button>
+            <button type="button" class="chip" data-region="South" aria-pressed="false">South</button>
+            <button type="button" class="chip" data-region="West" aria-pressed="false">West</button>
+          </div>
+          <div class="zoom-btns" role="group" aria-label="Zoom">
+            <button type="button" class="icon-btn" id="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" class="icon-btn" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" class="text-btn" id="zoom-reset">Reset view</button>
+          </div>
+        </div>
+        <div class="chart" id="chart-scatter" role="img" aria-label="Scatterplot of income growth against rent growth for every metro area"></div>
+        <figcaption>One dot per metro area, sized by population, comparing 2005 with 2025. Hover for details, click a dot to make it your city, and drag to pan once zoomed in.</figcaption>
+      </figure>
     </section>
 
     <!-- THEREFORE -->
     <section class="step" id="therefore">
-      <p class="beat">Therefore</p>
-      <h2>"Just save more" doesn't work the way it used to</h2>
-      <p class="placeholder">
-        Coming next: a down-payment calculator that shows how many years of saving it takes to buy the median home
-        in your city today versus the year your parents were 22, and our closing takeaway.
-      </p>
+      <p class="conj">Therefore,</p>
+      <h2 id="calc-title">"Just save more" doesn't work the way it used to</h2>
+      <p class="readout">How long would it take to save up a down payment on the typical home? Set how much you'd save, and compare your parents' time with yours.</p>
+
+      <div class="calc-controls">
+        <label class="calc-control">
+          <span class="calc-label">I save <output id="save-out" for="save-rate">10%</output> of my income each year</span>
+          <input id="save-rate" type="range" min="3" max="30" step="1" value="10">
+        </label>
+        <div class="calc-control">
+          <span class="calc-label" id="dp-label">Down payment</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="dp-label" id="dp-group">
+            <button type="button" role="radio" aria-checked="false" data-dp="0.035">3.5% (FHA loan)</button>
+            <button type="button" role="radio" aria-checked="false" data-dp="0.10">10%</button>
+            <button type="button" role="radio" aria-checked="true" data-dp="0.20">20%</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="calc-answer" id="calc-answer"></p>
+      <figure class="figure">
+        <div class="chart" id="chart-calc" role="img" aria-label="Years needed to save a down payment, then and now"></div>
+        <figcaption>Years to save = down payment ÷ yearly savings. National bars use FRED's median home sale price and median household income; city bars use ACS median home value and income, which start in 2005. A simple estimate: it leaves out interest, raises and rising prices while you save.</figcaption>
+      </figure>
+      <p class="takeaway" id="takeaway"></p>
     </section>
 
     <!-- PROTOTYPE WRITEUP -->
@@ -100,11 +164,11 @@
 
   <footer>
     <p><strong>Data:</strong>
-      <a href="https://www.census.gov/data/developers/data-sets/acs-1year.html">ACS 1-year estimates</a> (B19013, B25064, B25077, B25071, B01003) ·
+      <a href="https://www.census.gov/data/developers/data-sets/acs-1year.html">ACS 1-year estimates</a> (B19013, B25064, B25077, B25071, B01003);
       FRED <a href="https://fred.stlouisfed.org/series/MSPUS">MSPUS</a>,
       <a href="https://fred.stlouisfed.org/series/MEHOINUSA646N">MEHOINUSA646N</a>,
       <a href="https://fred.stlouisfed.org/series/CUUR0000SEHA">CUUR0000SEHA</a>,
-      <a href="https://fred.stlouisfed.org/series/CPIAUCSL">CPIAUCSL</a>
+      <a href="https://fred.stlouisfed.org/series/CPIAUCSL">CPIAUCSL</a>.
     </p>
     <p>Built with D3.js for DSC 106 at UC San Diego.</p>
   </footer>
