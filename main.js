@@ -235,6 +235,10 @@ const entry = (label, value, sub) => `
     ${sub ? `<p class="entry-sub">${sub}</p>` : ''}
   </div>`;
 
+// A house drawn in a 100 x 100 box (roof, chimney, walls), used as a backdrop
+const HOUSE_D = 'M0,50 L50,6 L100,50 L90,50 L90,100 L10,100 L10,50 Z M68,22 L68,8 L80,8 L80,32 Z';
+const DOOR_D = 'M42,100 L42,72 L58,72 L58,100';
+
 // Draw a path in from left to right
 function drawIn(path, ms, delay = 0) {
   const node = path.node();
@@ -377,6 +381,40 @@ function drawNational({ reveal = false } = {}) {
     .attr('x', innerW - 4).attr('y', y(1) - 6).attr('text-anchor', 'end')
     .text(`1× = ${py} level`);
 
+  // Backdrop: a house whose AREA is proportional to home-price growth.
+  // Dashed outline = the reader's guess; filled = the real number (after the reveal).
+  const maxG = y.domain()[1];
+  const maxH = innerH * 0.9;
+  const houseH = (gv) => maxH * Math.sqrt(Math.max(gv, 0.05) / maxG);
+  const houseX = innerW * 0.3;
+  const placeHouse = (sel, gv) => {
+    const h = houseH(gv);
+    return sel.attr('transform', `translate(${houseX - h / 2},${innerH - h}) scale(${h / 100})`);
+  };
+  const houses = plot.append('g').attr('class', 'houses').attr('aria-hidden', 'true');
+  let realHouse = null;
+  if (state.revealed) {
+    realHouse = houses.append('g');
+    realHouse.append('path').attr('d', HOUSE_D).attr('fill', C.home).attr('fill-opacity', 0.08);
+    realHouse.append('path').attr('d', DOOR_D).attr('fill', 'none').attr('stroke', C.home)
+      .attr('stroke-opacity', 0.25).attr('vector-effect', 'non-scaling-stroke');
+    placeHouse(realHouse, reveal && !REDUCE ? 1 : g.home_price);
+    if (reveal && !REDUCE) {
+      realHouse.transition().delay(150).duration(1600).ease(d3.easeCubicInOut)
+        .attrTween('transform', () => {
+          const interp = d3.interpolateNumber(1, g.home_price);
+          return (t) => { const h = houseH(interp(t)); return `translate(${houseX - h / 2},${innerH - h}) scale(${h / 100})`; };
+        });
+    }
+  }
+  if (showGuess) {
+    const guessHouse = houses.append('g');
+    guessHouse.append('path').attr('d', HOUSE_D).attr('fill', 'none').attr('stroke', C.home)
+      .attr('stroke-width', 1.5).attr('stroke-dasharray', '6 5').attr('stroke-opacity', 0.55)
+      .attr('vector-effect', 'non-scaling-stroke');
+    placeHouse(guessHouse, state.guess);
+  }
+
   // the reader's guess
   if (showGuess) {
     plot.append('line').attr('class', 'guess-line').attr('x1', 0).attr('x2', innerW)
@@ -447,6 +485,7 @@ function drawNational({ reveal = false } = {}) {
       hover.style('display', null);
       hover.select('line').attr('x1', x(d.year)).attr('x2', x(d.year));
       series.forEach((s, i) => hoverDots[i].attr('cx', x(d.year)).attr('cy', y(growth(d, s.key))));
+      if (realHouse) placeHouse(realHouse.interrupt(), growth(d, 'home_price'));
       showTip(
         `<div class="tt-title">${d.year}</div>`
         + series.map((s) => ttRow(s.label, fmtX(growth(d, s.key)), s.color)).join('')
@@ -454,7 +493,11 @@ function drawNational({ reveal = false } = {}) {
         event,
       );
     })
-    .on('pointerleave', () => { hover.style('display', 'none'); hideTip(); });
+    .on('pointerleave', () => {
+      hover.style('display', 'none');
+      hideTip();
+      if (realHouse) placeHouse(realHouse, g.home_price);
+    });
 }
 
 // ---------------------------------------------------------------------------
