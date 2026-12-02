@@ -527,3 +527,150 @@ footer {
   .step { padding: 72px 20px 8px; }
   .search input { width: 100%; }
 }
+
+
+/* ==================================================================
+   Newspaper edition: masthead, newsprint, rules, section flags
+   ================================================================== */
+:root {
+  --paper: #f3f0e7;
+  --paper-2: #e9e5d9;
+  --surface: #f7f5ee;
+  --ink: #1b1b1b;
+  --ink-2: #46433d;
+  --ink-3: #7a756b;
+  --rule: #1b1b1b;
+  --hair: #c8c2b2;
+  --ledger: #e3dfd3;
+  --mast: "UnifrakturMaguntia", "Old English Text MT", "Times New Roman", serif;
+}
+.hero { background: var(--paper); border-bottom: none; }
+.hero-inner { padding: 28px 24px 8px; }
+
+.masthead { text-align: center; margin: 0 0 36px; }
+.mast-top, .mast-bottom {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.mast-top { padding: 0 0 6px; border-bottom: 1px solid var(--rule); }
+.mast-top b { color: var(--ink); font-weight: 700; }
+.nameplate {
+  font-family: var(--mast);
+  font-weight: 400;
+  font-size: clamp(2.8rem, 8vw, 5.6rem);
+  line-height: 1.05;
+  margin: 10px 0 8px;
+  color: var(--ink);
+}
+.mast-bottom { padding: 6px 0; border-top: 1px solid var(--rule); border-bottom: 4px double var(--rule); }
+
+h1 {
+  text-align: center;
+  font-weight: 600;
+  font-size: clamp(2.5rem, 5.8vw, 4.4rem);
+  line-height: 1.03;
+  max-width: 20ch;
+  margin: 0 auto 16px;
+}
+.byline {
+  text-align: center;
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin: 0 0 24px;
+}
+.dek {
+  max-width: none;
+  columns: 2 20rem;
+  column-gap: 36px;
+  column-rule: 1px solid var(--hair);
+  font-size: 1.12rem;
+  line-height: 1.6;
+  color: var(--ink);
+  text-align: justify;
+  hyphens: auto;
+  margin: 0 0 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hair);
+}
+.dek::first-letter {
+  float: left;
+  font-size: 4.3em;
+  line-height: 0.82;
+  font-weight: 600;
+  padding: 6px 8px 0 0;
+}
+.madlib {
+  max-width: none;
+  text-align: center;
+  margin: 0 0 8px;
+  padding: 14px 0;
+  border-top: 2px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.hint { text-align: center; margin: 0 auto 28px; }
+.inline-select { color: var(--ink); border-bottom-color: var(--ink); }
+
+#skyline { border-bottom: 3px solid var(--rule); }
+
+/* sections open with a thick-and-thin rule and a section flag */
+.step::before, .writeup::before, #and::before {
+  display: block;
+  content: "";
+  height: 4px;
+  margin: 0 0 18px;
+  background: none;
+  border-top: 3px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.step { padding-top: 48px; }
+.section-flag {
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 0 0 22px;
+}
+.conj { font-size: 1.5rem; color: var(--ink-3); margin: 0 0 6px; }
+h2 { font-weight: 600; font-size: clamp(1.8rem, 3.4vw, 2.5rem); }
+
+/* charts read like newspaper graphics */
+.chart {
+  background: transparent;
+  border: none;
+  border-top: 2px solid var(--rule);
+  border-radius: 0;
+  padding: 10px 0 0;
+}
+figcaption { border-top: 1px solid var(--hair); padding-top: 6px; }
+.gridline line { stroke: #ddd8ca; }
+
+.guess { background: var(--surface); border: 1px solid var(--rule); border-left: 5px solid var(--rule); }
+.btn { background: var(--ink); border-radius: 0; }
+.btn:hover { background: #3a3a3a; }
+.chip, .segmented, .icon-btn, .search input, .bar-select, .inline-select { border-radius: 2px; }
+.chip[aria-pressed="true"], .segmented button[aria-checked="true"] { background: var(--ink); border-color: var(--ink); }
+.followbar { background: rgba(243, 240, 231, 0.96); border-bottom: 2px solid var(--rule); }
+
+.closing h2 { border-top: none; padding-top: 0; }
+.writeup ul {
+  max-width: none;
+  columns: 2 20rem;
+  column-gap: 40px;
+  column-rule: 1px solid var(--hair);
+  list-style: none;
+  padding: 0;
+  text-align: justify;
+  hyphens: auto;
+}
+.writeup li { break-inside: avoid; }
+footer { border-top: 4px double var(--rule); }

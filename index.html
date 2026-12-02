@@ -7,17 +7,25 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=12">
-  <script src="main.js?v=12" type="module"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Public+Sans:wght@400;500;600;700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=13">
+  <script src="main.js?v=13" type="module"></script>
 </head>
 <body>
   <header class="hero" id="hero">
     <div class="hero-inner">
+      <div class="masthead">
+        <div class="mast-top"><span>Vol. I, No. 106</span><span>San Diego, California</span><span>Price: <b id="mast-price">4.7 years of income</b></span></div>
+        <p class="nameplate">The Household Ledger</p>
+        <div class="mast-bottom"><span>December 2026</span><span>A data story from UC San Diego</span><span>Sources: Census Bureau and FRED</span></div>
+      </div>
       <h1>Your parents could afford a place of their own at 22. Can you?</h1>
+      <p class="byline">By Sadhana Tadepalli, Audrey Miller and Saahithi Myneedu</p>
       <p class="dek">
-        Incomes have gone up since our parents were young, but rent and home prices have gone up faster.
-        Fill in the blanks and see how the math has changed for you.
+        When many of our parents turned 22, the typical American home cost about four years of household income.
+        Today it costs nearly five, and rent has climbed faster than paychecks in almost nine of every ten metro areas.
+        Incomes have grown, but housing has grown faster. Using Census Bureau and Federal Reserve data, this page traces
+        that gap from the national picture down to the city you live in. Fill in the blanks below, and every chart that follows will be about you.
       </p>
       <p class="madlib">
         My parents turned 22 in
@@ -26,7 +34,6 @@
         <select id="hero-city" class="inline-select" aria-label="Metro area you live in"></select>.
       </p>
       <p class="hint">Cities are metro areas: a central city plus the counties around it. Small towns are counted in their nearest metro.</p>
-      <p class="byline">By Sadhana Tadepalli, Audrey Miller and Saahithi Myneedu</p>
     </div>
     <figure class="street">
       <div id="skyline" role="img" aria-label="A row of houses, one per year from 1984 to 2025, each as tall as the number of years of income the typical home cost that year"></div>
@@ -43,6 +50,7 @@
   <main>
     <!-- AND -->
     <section class="step" id="and">
+      <p class="section-flag">The Nation</p>
       <p class="conj">And,</p>
       <h2 id="national-title">Since your parents were 22, incomes have gone up</h2>
       <p id="national-readout" class="readout"></p>
@@ -72,6 +80,7 @@
 
     <!-- BUT -->
     <section class="step" id="but">
+      <p class="section-flag">Your City</p>
       <p class="conj">Where you live,</p>
       <h2 id="city-title">In your city, rent takes a bigger share of income</h2>
       <p id="city-readout" class="readout"></p>
@@ -83,6 +92,7 @@
     </section>
 
     <section class="step" id="every-city">
+      <p class="section-flag">Every Metro</p>
       <p class="conj">It's not just you.</p>
       <h2 id="scatter-title">Rent grew faster than income in most metro areas</h2>
       <p id="scatter-readout" class="readout"></p>
@@ -112,6 +122,7 @@
 
     <!-- THEREFORE -->
     <section class="step" id="therefore">
+      <p class="section-flag">Your Savings</p>
       <p class="conj">Therefore,</p>
       <h2 id="calc-title">"Just save more" doesn't work the way it used to</h2>
       <p class="readout">How long would it take to save up a down payment on the typical home? Set how much you'd save, and compare your parents' time with yours.</p>
@@ -141,6 +152,7 @@
 
     <!-- CLOSING TAKEAWAY -->
     <section class="step closing" id="closing">
+      <p class="section-flag">The Bottom Line</p>
       <h2 id="closing-title">It's not your spending. It's the price of a home.</h2>
       <p id="closing-text" class="closing-text"></p>
       <p class="closing-why">

@@ -994,6 +994,8 @@ function drawSkyline() {
 
   const r0 = ratio(natByYear.get(py));
   const r1 = ratio(natByYear.get(NAT_LAST));
+  const mast = $('#mast-price');
+  if (mast) mast.textContent = `${r1.toFixed(1)} years of income`;
   $('#skyline-caption').innerHTML =
     `Each house is a year from ${NAT_FIRST} to ${NAT_LAST}, as tall as the number of years of household income the typical home cost. `
     + `In ${py} it was <strong>${r0.toFixed(1)}</strong>; in ${NAT_LAST}, <strong>${r1.toFixed(1)}</strong>.`;
