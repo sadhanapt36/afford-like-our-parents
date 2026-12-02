@@ -830,8 +830,6 @@ document.querySelectorAll('#dp-group button').forEach((b) => {
   });
 });
 
-let calcPrev = null; // previous bar widths, so bars slide from old to new values
-
 function drawCalc({ animate = false } = {}) {
   const py = state.parentYear;
   const s = state.saveRate;
@@ -884,46 +882,58 @@ function drawCalc({ animate = false } = {}) {
   const height = margin.top + margin.bottom + rowH * 4 + gapH;
   const { innerW, g: plot } = makeSvg('#chart-calc', height, margin);
 
-  const x = d3.scaleLinear().domain([0, Math.max(d3.max(bars, (d) => d.v), 5)]).nice().range([0, innerW]);
   const yPos = (i) => i * rowH + (i >= 2 ? gapH : 0);
 
-  plot.append('g').attr('class', 'gridline').attr('transform', `translate(0,${yPos(3) + rowH})`)
-    .call(d3.axisBottom(x).ticks(5).tickSize(-(yPos(3) + rowH)).tickFormat(''));
 
   const row = plot.selectAll('g.bar-row').data(bars).join('g')
     .attr('class', 'bar-row').attr('transform', (d, i) => `translate(0,${yPos(i)})`);
   row.append('text').attr('class', 'bar-label').attr('x', -12).attr('y', rowH / 2 - 4).attr('text-anchor', 'end').text((d) => d.label);
   row.append('text').attr('class', 'bar-sub').attr('x', -12).attr('y', rowH / 2 + 12).attr('text-anchor', 'end').text((d) => d.sub);
 
-  const barH = 22;
-  const startW = (d) => {
-    if (calcPrev && calcPrev[d.id] != null && animate) return calcPrev[d.id];
-    return waitingToAnimate('calc') ? 0 : x(d.v);
-  };
-  const rects = row.append('rect').attr('class', 'calc-bar')
-    .attr('y', (rowH - barH) / 2).attr('height', barH).attr('rx', 3)
-    .attr('fill', (d) => (d.era === 'now' ? C.now : C.then))
-    .attr('width', startW);
-  const values = row.append('text').attr('class', 'bar-value')
-    .attr('y', rowH / 2).attr('dy', '0.35em')
-    .attr('x', (d) => startW(d) + 8)
-    .text((d) => fmtYears(d.v));
+  // One house per year of saving; the last house is cut off for the fraction
+  const maxV = d3.max(bars, (d) => d.v);
+  const unit = Math.min(28, innerW / Math.ceil(maxV + 1));
+  const iconW = unit * 0.82;
+  const iconH = Math.min(26, iconW * 1.05);
+  const icon = `M0,${iconH} L0,${iconH * 0.45} L${iconW / 2},0 L${iconW},${iconH * 0.45} L${iconW},${iconH} Z`;
+  const defs = plot.append('defs');
+  row.each(function (d, i) {
+    const r = d3.select(this);
+    const full = Math.floor(d.v);
+    const frac = d.v - full;
+    const count = Math.ceil(d.v);
+    const color = d.era === 'now' ? C.now : C.then;
+    for (let k = 0; k < count; k++) {
+      const isPart = k === full && frac > 0;
+      const gx = r.append('g').attr('class', 'house').attr('transform', `translate(${k * unit},${(rowH - iconH) / 2})`);
+      if (isPart) {
+        const id = `clip-${d.id}`;
+        defs.append('clipPath').attr('id', id).append('rect').attr('width', iconW * frac).attr('height', iconH);
+        gx.append('path').attr('d', icon).attr('fill', color).attr('fill-opacity', 0.18);
+        gx.append('path').attr('d', icon).attr('fill', color).attr('clip-path', `url(#${id})`);
+      } else {
+        gx.append('path').attr('d', icon).attr('fill', color);
+      }
+      gx.append('rect').attr('x', iconW * 0.4).attr('width', iconW * 0.2)
+        .attr('y', iconH * 0.62).attr('height', iconH * 0.38).attr('fill', C.surface).attr('opacity', 0.85);
+    }
+    r.append('text').attr('class', 'bar-value')
+      .attr('x', count * unit + 6).attr('y', rowH / 2).attr('dy', '0.35em')
+      .text(fmtYears(d.v));
+  });
 
-  const finish = () => {
-    rects.transition().duration(dur(animate ? 300 : 900)).ease(d3.easeCubicOut).attr('width', (d) => x(d.v));
-    values.transition().duration(dur(animate ? 300 : 900)).ease(d3.easeCubicOut).attr('x', (d) => x(d.v) + 8);
-  };
-  if (waitingToAnimate('calc') && !animate) {
-    values.attr('opacity', 0);
+  // first time in view: houses appear one by one along each row
+  if (waitingToAnimate('calc')) {
+    plot.selectAll('.house, .bar-value').attr('opacity', 0);
     pending.calc = () => {
-      d3.selectAll('#chart-calc rect.calc-bar').transition().duration(900).ease(d3.easeCubicOut).attr('width', (d) => x(d.v));
-      d3.selectAll('#chart-calc text.bar-value').attr('x', (d) => x(d.v) + 8)
-        .transition().delay(700).duration(300).attr('opacity', 1);
+      d3.selectAll('#chart-calc .bar-row').each(function () {
+        d3.select(this).selectAll('.house')
+          .transition().delay((d, i) => 150 + i * 45).duration(220).attr('opacity', 1);
+        d3.select(this).select('.bar-value')
+          .transition().delay(() => 150 + d3.select(this).selectAll('.house').size() * 45).duration(250).attr('opacity', 1);
+      });
     };
-  } else {
-    finish();
   }
-  calcPrev = Object.fromEntries(bars.map((d) => [d.id, x(d.v)]));
 }
 
 // ---------------------------------------------------------------------------
